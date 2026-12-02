@@ -2,7 +2,7 @@ import { api_url, env_name } from "@/env"
 import axios from "axios"
 import { useEffect, useState } from "react"
 import { useNavigate } from "react-router-dom"
-import { CHIP_COLORS, DEFAULT_SORT, EVERY_OPTIONS, billingOf, chargesIn, emptyFilters, SORT_OPTIONS, activeSources, defaultTransferFrom, incomeSources, numberFormat, rateFormat, sortSources, standardDate, withRecurring } from "@/utils/functions"
+import { CHIP_COLORS, DEFAULT_SORT, EVERY_OPTIONS, billingOf, chargesIn, debtsOf, emptyFilters, SORT_OPTIONS, activeSources, defaultTransferFrom, incomeSources, numberFormat, rateFormat, sortSources, standardDate, withRecurring } from "@/utils/functions"
 import { OverviewModal, ExpensesModal, ExpensesTable, IncomesModal, ManageModal, MonthPicker, RatesModal, SearchModal, SettingsModal, TransfersModal, ViewBar } from "@/components"
 import { TYPE_COLORS } from "@/components/ViewBar/TypeChips"
 import "./MainView.css"
@@ -95,6 +95,9 @@ export function MainView({ }) {
     lastTransferFrom: +localStorage.getItem("lastTransferFrom"),
     categories: [],
     lastCategory: +localStorage.getItem("lastCategory"),
+    // The debts made in the month on screen (they come with `GET /data`) and all of them (`GET /debts`, `null` until they arrive or when the API has no debts).
+    debts: [],
+    allDebts: null,
   })
 
   const navigate = useNavigate()
@@ -105,6 +108,7 @@ export function MainView({ }) {
     }
 
     setState(prev => ({ ...prev, loading: true }))
+    loadDebts()
 
     axios.get(
       `${api_url}/data`,
@@ -129,6 +133,7 @@ export function MainView({ }) {
       summary: res.data.summary ?? null,
       range: res.data.range ?? null,
       rates: res.data.rates ?? {},
+      debts: debtsOf(res.data),
     })))
     .catch(err => {
       if (err?.status === 401) {
@@ -137,6 +142,16 @@ export function MainView({ }) {
       }
     })
     .finally(() => setState(prev => ({ ...prev, loading: false })))
+  }
+
+  /** All the debts (for the form of an expense). With an API that has none, or any error, they stay `null` and everything about them is hidden. */
+  function loadDebts() {
+    axios.get(
+      `${api_url}/debts`,
+      { headers: { Authorization: `Bearer ${localStorage.getItem("token")}` } }
+    )
+    .then(res => setState(prev => ({ ...prev, allDebts: debtsOf(res.data, null) })))
+    .catch(() => setState(prev => ({ ...prev, allDebts: null })))
   }
 
   /** Year and month (0 to 11) being shown: the saved date, or the current month. */
