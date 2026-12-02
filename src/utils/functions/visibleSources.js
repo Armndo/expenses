@@ -1,4 +1,5 @@
 import { filterSources } from "./filters"
+import { TABLE_GROUPS } from "./groups"
 
 let last = null
 
@@ -13,7 +14,7 @@ export function visibleSources(state) {
   }
 
   const result = filterSources(state.sources, state.filters, { categories: state.categories, rates: state.rates })
-    .filter(source => source.incomes.length > 0 || (source.transfers?.length ?? 0) > 0 || source.expenses.length > 0 || (source.recurring?.length ?? 0) > 0 || source.instalments.length > 0)
+    .filter(source => TABLE_GROUPS.some(group => (source[group.key]?.length ?? 0) > 0))
 
   last = { sources: state.sources, filters: state.filters, categories: state.categories, rates: state.rates, result }
 

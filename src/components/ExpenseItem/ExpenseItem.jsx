@@ -1,5 +1,5 @@
 import { api_url } from "@/env"
-import { canCut, currencySymbol, deleteQuery, formatDate, monthlyShare, numberFormat, visibleSources } from "@/utils/functions"
+import { TABLE_GROUPS, canCut, currencySymbol, deleteQuery, formatDate, monthlyShare, numberFormat, visibleSources } from "@/utils/functions"
 import { Button, ButtonGroup, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, Radio, RadioGroup, TableCell, TableRow, Typography } from "@mui/material"
 import axios from "axios"
 import { useState } from "react"
@@ -140,34 +140,33 @@ function SimpleItem({ categories, className, item, source, target = "expenses" }
 
 /** Rows go cash expenses, instalments, transfers and incomes; `rows` has the height of each group. */
 export function ExpenseItem({ index, rows, state, setState, openModal, openIncomeModal, openTransferModal, categories }) {
-  const groups = ["expenses", "recurring", "instalments", "transfers", "incomes"]
   let position = index
-  let group = groups[0]
+  let group = TABLE_GROUPS[0]
 
-  for (const name of groups) {
-    group = name
+  for (const candidate of TABLE_GROUPS) {
+    group = candidate
 
-    if (position < rows[name]) break
+    if (position < rows[candidate.key]) break
 
-    position -= rows[name]
+    position -= rows[candidate.key]
   }
 
-  const className = { incomes: "income", transfers: "transfer", expenses: null, recurring: "recurring", instalments: "instalment" }[group]
+  const className = group.cell
   // The record the search went to: its cells are marked for a moment (`td.highlight`).
-  const type = { incomes: "income", transfers: "transfer", expenses: "expense", recurring: "expense", instalments: "expense" }[group]
+  const type = group.record
   const marked = item => !!item && state.highlight?.type === type && state.highlight?.id === item.id
-  const open = { incomes: openIncomeModal, transfers: openTransferModal, expenses: openModal, recurring: openModal, instalments: openModal }[group]
+  const open = { expense: openModal, income: openIncomeModal, transfer: openTransferModal }[group.record]
 
   return (
     <TableRow key={`row_${index}`}>
       {visibleSources(state).map((source, idx) => {
-        const item = source[group]?.[position]
+        const item = source[group.key]?.[position]
 
         if (state.simple) return <SimpleItem
           key={`r${index}c${idx}`}
           categories={categories}
           className={`simple ${className ?? ""}${marked(item) ? " highlight" : ""}`}
-          target={group}
+          target={group.key}
           item={item}
           source={source}
         />
@@ -177,7 +176,7 @@ export function ExpenseItem({ index, rows, state, setState, openModal, openIncom
           categories={categories}
           setState={setState}
           source={source}
-          target={group}
+          target={group.key}
           className={marked(item) ? `${className ?? ""} highlight` : className}
           item={item}
           openModal={open}

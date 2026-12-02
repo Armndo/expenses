@@ -1,5 +1,5 @@
 /* eslint-disable react/prop-types -- the project has no PropTypes */
-import { CHIP_COLORS, FILTER_TYPES } from "@/utils/functions"
+import { FILTER_TYPES, TABLE_GROUPS } from "@/utils/functions"
 import { Box, Chip } from "@mui/material"
 
 // The type chips take the colour of that type everywhere else (the `In full` outline for the expenses, the lilac of the instalments, the green of the incomes and the
@@ -7,7 +7,7 @@ import { Box, Chip } from "@mui/material"
 const DIMMED = 0.5
 
 // `Expenses` is the `In full` chip of a source: no fill and a grey border.
-export const TYPE_COLORS = { expenses: "transparent", recurring: CHIP_COLORS.recurring, instalments: CHIP_COLORS.instalments, incomes: CHIP_COLORS.debit, transfers: "#ffe0b2" }
+export const TYPE_COLORS = Object.fromEntries(TABLE_GROUPS.map(group => [group.key, group.color]))
 
 /** The four types as chips, in their colour and dimmed when off; `types` is `{ expenses: true, ... }` and `onChange` gets the new one. */
 export function TypeChips({ types, onChange }) {

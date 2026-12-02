@@ -16,6 +16,7 @@ export { BUDGET_COLORS, CHIP_COLORS, EVOLUTION_COLORS, budgetColor, chartAxis, l
 export { EVERY_OPTIONS, billingOf, canCut, deleteQuery, everyText, expenseError, expensePayload, isRecurring, previewRecords, scopeOf, scopeQuery, startOf, withRecurring } from "./recurring"
 export { DEFAULT_SORT, SORT_OPTIONS, sortItems, sortSources } from "./sorting"
 export { filterCategories, normalizeText } from "./search"
+export { TABLE_GROUPS, rowGroup } from "./groups"
 export { FILTER_TYPES, activeFilterCount, emptyFilters, filterBounds, filterCounts, filterSources, hasFilters, loadTypes, saveTypes } from "./filters"
 export { chargesIn, expenseDelta, periodText, periodsUpTo, previewBudget, previewSource, recordEffect } from "./balancePreview"
 export { rememberPeriod } from "./rememberPeriod"

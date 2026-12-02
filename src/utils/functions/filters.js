@@ -1,14 +1,9 @@
+import { TABLE_GROUPS } from "./groups"
 import { monthlyShare } from "./monthlyShare"
 import { normalizeText } from "./search"
 
 /** The groups of rows of a source, in the order the table shows them. */
-export const FILTER_TYPES = [
-  { key: "expenses", label: "Expenses" },
-  { key: "recurring", label: "Recurring" },
-  { key: "instalments", label: "Instalments" },
-  { key: "transfers", label: "Transfers" },
-  { key: "incomes", label: "Incomes" },
-]
+export const FILTER_TYPES = TABLE_GROUPS.map(({ key, label }) => ({ key, label }))
 
 const TYPES_KEY = "filterTypes"
 
@@ -60,10 +55,10 @@ function pesos(item, group, source, rates) {
   return rate ? amount * rate : null
 }
 
-const AMOUNT_GROUPS = ["expenses", "recurring", "instalments"]
+const AMOUNT_GROUPS = TABLE_GROUPS.filter(group => group.amount).map(group => group.key)
 
 /** The groups of rows of a source, in the order of the table. */
-const GROUPS = ["expenses", "recurring", "instalments", "transfers", "incomes"]
+const GROUPS = TABLE_GROUPS.map(group => group.key)
 
 function every(source, group, items, filters, context, needles) {
   if (!filters.types[group]) {

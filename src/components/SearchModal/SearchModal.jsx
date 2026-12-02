@@ -2,7 +2,7 @@
 import { api_url } from "@/env"
 import { DateRangeField } from "@/components/ViewBar/DateRangeField"
 import { TYPE_COLORS, TypeChips } from "@/components/ViewBar/TypeChips"
-import { FILTER_TYPES, currencySymbol, everyText, filterCategories, formatDate, numberFormat, periodText } from "@/utils/functions"
+import { FILTER_TYPES, currencySymbol, everyText, filterCategories, formatDate, numberFormat, periodText, rowGroup } from "@/utils/functions"
 import { Autocomplete, Box, Button, Card, CardActions, CardContent, CardHeader, InputAdornment, TextField, Typography } from "@mui/material"
 import axios from "axios"
 import { Fragment, useEffect, useMemo, useState } from "react"
@@ -17,7 +17,7 @@ function parseAmount(text) {
 
 /** The colour of the left edge of a row: the one of its type (the expenses are the grey of the `In full` chip). */
 function edge(row) {
-  const key = row.type === "income" ? "incomes" : row.type === "transfer" ? "transfers" : row.instalments ? "instalments" : row.recurs_every ? "recurring" : "expenses"
+  const key = rowGroup(row)
 
   return TYPE_COLORS[key] === "transparent" ? "#c0c0c0" : TYPE_COLORS[key]
 }

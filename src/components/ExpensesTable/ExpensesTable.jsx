@@ -1,5 +1,5 @@
 import { ExpenseItem } from "@/components"
-import { CHIP_COLORS, currencySymbol, emptyFilters, hasFilters, isCard, kindLabel, lastMonthCleared, lastMonthOwed, lastMonthPaid, monthlyShare, numberFormat, visibleSources } from "@/utils/functions"
+import { CHIP_COLORS, TABLE_GROUPS, currencySymbol, emptyFilters, hasFilters, isCard, kindLabel, lastMonthCleared, lastMonthOwed, lastMonthPaid, monthlyShare, numberFormat, visibleSources } from "@/utils/functions"
 import { Fragment, useEffect } from "react"
 import { Button, Chip, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Tooltip, Typography } from "@mui/material"
 
@@ -80,13 +80,8 @@ export function ExpensesTable({ state, setState, openModal, openIncomeModal, ope
       document.querySelector("td.highlight")?.scrollIntoView({ block: "center", behavior: "smooth" })
     }
   }, [state.highlight, state.sources])
-  const rows = {
-    incomes: Math.max(0, ...sources.map(source => source.incomes.length)),
-    transfers: Math.max(0, ...sources.map(source => source.transfers?.length ?? 0)),
-    expenses: Math.max(0, ...sources.map(source => source.expenses.length)),
-    recurring: Math.max(0, ...sources.map(source => source.recurring?.length ?? 0)),
-    instalments: Math.max(0, ...sources.map(source => source.instalments.length)),
-  }
+  // How tall each group is: the most rows any source has in it.
+  const rows = Object.fromEntries(TABLE_GROUPS.map(group => [group.key, Math.max(0, ...sources.map(source => source[group.key]?.length ?? 0))]))
 
   return (
     sources.length > 0 ?
@@ -126,7 +121,7 @@ export function ExpensesTable({ state, setState, openModal, openIncomeModal, ope
           </TableRow>
         </TableHead>
         <TableBody>
-          {Array(rows.incomes + rows.transfers + rows.expenses + rows.recurring + rows.instalments).fill(null).map((_, index) =>
+          {Array(Object.values(rows).reduce((a, b) => a + b, 0)).fill(null).map((_, index) =>
             <ExpenseItem
               key={index}
               index={index}

@@ -1,4 +1,4 @@
-import { monthlyShare } from "./monthlyShare"
+import { TABLE_GROUPS } from "./groups"
 
 /** The orders of the rows of a source, inside each group of the table (expenses, instalments, transfers and incomes). */
 export const SORT_OPTIONS = [
@@ -15,13 +15,7 @@ export const SORT_OPTIONS = [
 export const DEFAULT_SORT = "date-desc"
 
 /** What a row shows as its amount in each group: the monthly share of an instalment, and what a transfer means for the source. */
-const AMOUNTS = {
-  expenses: expense => expense.amount,
-  instalments: monthlyShare,
-  recurring: recurring => recurring.amount,
-  incomes: income => income.amount,
-  transfers: transfer => transfer.signed_amount,
-}
+const AMOUNTS = Object.fromEntries(TABLE_GROUPS.map(group => [group.key, group.amountOf]))
 
 function text(value) {
   const clean = `${value ?? ""}`.trim().toLowerCase()
@@ -67,10 +61,9 @@ export function sortSources(sources, sort, categories = []) {
 
   return sources.map(source => ({
     ...source,
-    expenses: sortItems(source.expenses ?? [], sort, "expenses", names),
-    recurring: sortItems(source.recurring ?? [], sort, "recurring", names),
-    instalments: sortItems(source.instalments ?? [], sort, "instalments", names),
-    incomes: sortItems(source.incomes ?? [], sort, "incomes", names),
-    transfers: source.transfers ? sortItems(source.transfers, sort, "transfers", names) : source.transfers,
+    ...Object.fromEntries(TABLE_GROUPS.map(group => [
+      group.key,
+      group.optional && !source[group.key] ? source[group.key] : sortItems(source[group.key] ?? [], sort, group.key, names),
+    ])),
   }))
 }
