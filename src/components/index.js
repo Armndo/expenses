@@ -1,5 +1,6 @@
 export { ExpensesTable } from "./ExpensesTable/ExpensesTable"
 export { ExpensesModal } from "./ExpensesModal/ExpensesModal"
+export { DebtModal } from "./DebtModal/DebtModal"
 export { ExpenseItem } from "./ExpenseItem/ExpenseItem"
 export { OverviewModal } from "./OverviewModal/OverviewModal"
 export { ManageModal } from "./ManageModal/ManageModal"

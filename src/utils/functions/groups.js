@@ -20,6 +20,8 @@ import { CHIP_COLORS } from "./overview"
 export const TABLE_GROUPS = [
   { key: "expenses", label: "Expenses", record: "expense", cell: null, color: "transparent", amount: true, amountOf: expense => expense.amount },
   { key: "recurring", label: "Recurring", record: "expense", cell: "recurring", color: CHIP_COLORS.recurring, amount: true, amountOf: recurring => recurring.amount },
+  // The expenses that pay a debt (`debt_id`): the debts themselves have no source, so they are a column of their own, not a group.
+  { key: "debts", label: "Debts", record: "expense", cell: "debt", color: CHIP_COLORS.peopleDebts, amount: true, amountOf: expense => expense.amount },
   { key: "instalments", label: "Instalments", record: "expense", cell: "instalment", color: CHIP_COLORS.instalments, amount: true, amountOf: monthlyShare },
   { key: "transfers", label: "Transfers", record: "transfer", cell: "transfer", color: "#ffe0b2", amount: false, amountOf: transfer => transfer.signed_amount, optional: true },
   { key: "incomes", label: "Incomes", record: "income", cell: "income", color: CHIP_COLORS.debit, amount: false, amountOf: income => income.amount },
@@ -33,6 +35,10 @@ export function rowGroup(row) {
 
   if (row.type === "transfer") {
     return "transfers"
+  }
+
+  if (row.type === "debt" || row.debt_id) {
+    return "debts"
   }
 
   return row.instalments ? "instalments" : row.recurs_every ? "recurring" : "expenses"

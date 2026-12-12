@@ -9,10 +9,10 @@ const DIMMED = 0.5
 // `Expenses` is the `In full` chip of a source: no fill and a grey border.
 export const TYPE_COLORS = Object.fromEntries(TABLE_GROUPS.map(group => [group.key, group.color]))
 
-/** The four types as chips, in their colour and dimmed when off; `types` is `{ expenses: true, ... }` and `onChange` gets the new one. */
-export function TypeChips({ types, onChange }) {
+/** The types as chips, in their colour and dimmed when off; `types` is `{ expenses: true, ... }` and `onChange` gets the new one; `hide` leaves some out. */
+export function TypeChips({ types, onChange, hide = [] }) {
   return <Box sx={{ display: "flex", flexWrap: "wrap", gap: ".5rem", mt: ".25rem" }}>
-    {FILTER_TYPES.map(type => <Chip
+    {FILTER_TYPES.filter(type => !hide.includes(type.key)).map(type => <Chip
       key={type.key}
       size="small"
       label={type.label}

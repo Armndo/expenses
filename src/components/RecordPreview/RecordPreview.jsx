@@ -1,6 +1,6 @@
 /* eslint-disable react/prop-types -- the project has no PropTypes; `state` is the one big object of MainView */
 import { api_url } from "@/env"
-import { billingOf, chargesIn, currencySymbol, everyText, expenseDelta, numberFormat, periodText, previewBudget, previewRecords, previewSource, recordEffect } from "@/utils/functions"
+import { billingOf, chargesIn, currencySymbol, debtPreview, everyText, expenseDelta, numberFormat, periodText, previewBudget, previewRecords, previewSource, recordEffect } from "@/utils/functions"
 import { Box, Typography } from "@mui/material"
 import axios from "axios"
 import { useEffect, useState } from "react"
@@ -208,7 +208,10 @@ export function RecordPreview({ state, kind }) {
     ? (every ? `${periodText(info.period, null, MONTHS)}, every ${everyText(every)}${info.last ? ` until ${periodText(info.last, null, MONTHS)}` : ""}` : periodText(info.period, info.last, MONTHS))
     : null
 
-  if (!billsIn && shownPreviews.length === 0 && !budget && !applies) {
+  // The debt this expense pays: how much is left of it before and after.
+  const debtLine = !isTransfer && kind === "expense" && billingOf(record ?? {}) === "one" ? debtPreview(state.allDebts, record, original) : null
+
+  if (!billsIn && shownPreviews.length === 0 && !budget && !applies && !debtLine) {
     return null
   }
 
@@ -221,5 +224,6 @@ export function RecordPreview({ state, kind }) {
     {!billsIn && hasAmount && applies && <Line>Applies from <strong>{periodText(applies, null, MONTHS)}</strong>{doesNotChange}</Line>}
     {shownPreviews.map((preview, index) => <SourceLines key={preview.id} preview={preview} named={named} billsIn={index === 0 ? billsIn : null} />)}
     {budget && <Line color={budget.after < 0 ? RED : undefined}>Budget {money(budget.before, "MXN")} → <strong>{money(budget.after, "MXN")}</strong></Line>}
+    {debtLine && <Line color={debtLine.after <= 0.005 ? GREEN : undefined}>Debt {debtLine.person} {money(debtLine.before, "MXN")} → <strong>{money(debtLine.after, "MXN")}</strong></Line>}
   </Box>
 }

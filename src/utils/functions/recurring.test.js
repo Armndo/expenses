@@ -87,7 +87,7 @@ describe("expenseError", () => {
 
 describe("expensePayload", () => {
   it("drops the fields of the form itself and turns the amount into a number", () => {
-    expect(expensePayload(form({ custom_every: true }))).toEqual({ amount: 199, date: "2026-11-10", instalments: null, recurs_every: null, ends_on: null })
+    expect(expensePayload(form({ custom_every: true }))).toEqual({ amount: 199, date: "2026-11-10", instalments: null, recurs_every: null, ends_on: null, debt_id: null })
   })
 
   it("sends only what its way of billing uses and clears the rest", () => {
@@ -199,5 +199,20 @@ describe("previewRecords", () => {
     expect(previewRecords(row({ scope: "all" }), original).record.date).toBe("2026-03-10")
     expect(previewRecords(row({ scope: "all" }), original).original).toBe(original)
     expect(previewRecords(form(), null)).toEqual({ record: form(), original: null })
+  })
+})
+
+describe("the expense that pays a debt, and the one that becomes a debt", () => {
+  it("sends the debt it pays when it is a plain expense, and none otherwise", () => {
+    expect(expensePayload(form({ debt_id: 7 }))).toMatchObject({ debt_id: 7 })
+    expect(expensePayload(form({ debt_id: null }))).toMatchObject({ debt_id: null })
+    expect(expensePayload(form({ billing: "instalments", instalments: "3", debt_id: 7 }))).toMatchObject({ debt_id: null })
+    expect(expensePayload(form({ billing: "repeats", recurs_every: "1", debt_id: 7 }))).toMatchObject({ debt_id: null })
+  })
+
+  it("asks whom a debt is owed to before it converts, and does not send the person with an expense", () => {
+    expect(expenseError(form({ billing: "debt", person: "  " }))).toBe("Write who it is owed to.")
+    expect(expenseError(form({ billing: "debt", person: "Larry" }))).toBeNull()
+    expect(expensePayload(form({ person: "Larry" }))).not.toHaveProperty("person")
   })
 })

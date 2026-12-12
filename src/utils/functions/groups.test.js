@@ -6,12 +6,12 @@ import { visibleSources } from "./visibleSources"
 
 describe("TABLE_GROUPS", () => {
   it("has the groups of the table in its order, each with the list its source keeps", () => {
-    expect(TABLE_GROUPS.map(group => group.key)).toEqual(["expenses", "recurring", "instalments", "transfers", "incomes"])
+    expect(TABLE_GROUPS.map(group => group.key)).toEqual(["expenses", "recurring", "debts", "instalments", "transfers", "incomes"])
   })
 
   it("gives each group the kind of record, the cell class and the colour of its type", () => {
     expect(TABLE_GROUPS.map(group => [group.key, group.record, group.cell])).toEqual([
-      ["expenses", "expense", null], ["recurring", "expense", "recurring"], ["instalments", "expense", "instalment"],
+      ["expenses", "expense", null], ["recurring", "expense", "recurring"], ["debts", "expense", "debt"], ["instalments", "expense", "instalment"],
       ["transfers", "transfer", "transfer"], ["incomes", "income", "income"],
     ])
     expect(TABLE_GROUPS.find(group => group.key === "expenses").color).toBe("transparent")
@@ -24,7 +24,7 @@ describe("TABLE_GROUPS", () => {
   })
 
   it("says which groups the amount filters apply to: what a record costs, not a movement of money", () => {
-    expect(TABLE_GROUPS.filter(group => group.amount).map(group => group.key)).toEqual(["expenses", "recurring", "instalments"])
+    expect(TABLE_GROUPS.filter(group => group.amount).map(group => group.key)).toEqual(["expenses", "recurring", "debts", "instalments"])
   })
 
   it("says what a row shows as its amount", () => {
@@ -44,11 +44,13 @@ describe("rowGroup", () => {
     expect(rowGroup({ type: "expense", instalments: 6, recurs_every: null })).toBe("instalments")
     expect(rowGroup({ type: "expense", instalments: null, recurs_every: 1 })).toBe("recurring")
     expect(rowGroup({ type: "expense", instalments: null, recurs_every: null })).toBe("expenses")
+    expect(rowGroup({ type: "expense", instalments: null, recurs_every: null, debt_id: 3 })).toBe("debts")
+    expect(rowGroup({ type: "debt", id: 3, debt_id: 3 })).toBe("debts")
   })
 })
 
 describe("what reads the groups", () => {
-  const source = (patch = {}) => ({ id: 1, name: "bank", currency: "MXN", expenses: [], recurring: [], instalments: [], incomes: [], transfers: [], ...patch })
+  const source = (patch = {}) => ({ id: 1, name: "bank", currency: "MXN", expenses: [], recurring: [], debts: [], instalments: [], incomes: [], transfers: [], ...patch })
 
   it("sorts the rows of every group and leaves a transfers list that is not there as it is", () => {
     const [sorted] = sortSources([source({ expenses: [{ id: 1, amount: 5 }, { id: 2, amount: 9 }], transfers: undefined })], "amount-desc")

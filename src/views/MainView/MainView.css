@@ -46,6 +46,10 @@ td.recurring {
   background: #f0b0d8;
 }
 
+td.debt {
+  background: #ffb74d;
+}
+
 td.instalment {
   background: #bdbaff;
 }

@@ -1,6 +1,6 @@
 import { api_url } from "@/env"
-import { TABLE_GROUPS, canCut, currencySymbol, deleteQuery, formatDate, monthlyShare, numberFormat, visibleSources } from "@/utils/functions"
-import { Button, ButtonGroup, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, Radio, RadioGroup, TableCell, TableRow, Typography } from "@mui/material"
+import { CHIP_COLORS, TABLE_GROUPS, canCut, currencySymbol, deleteQuery, formatDate, monthlyShare, numberFormat, visibleSources } from "@/utils/functions"
+import { Button, ButtonGroup, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, Radio, RadioGroup, TableCell, TableRow, Tooltip, Typography } from "@mui/material"
 import axios from "axios"
 import { useState } from "react"
 import { useNavigate } from "react-router-dom"
@@ -18,18 +18,15 @@ function monthlyAmount(instalment) {
   return monthlyShare(instalment).toFixed(2)
 }
 
-const RESOURCES = { incomes: "incomes", transfers: "transfers", expenses: "expenses", recurring: "expenses", instalments: "expenses" }
+const RESOURCES = { incomes: "incomes", transfers: "transfers", expenses: "expenses", recurring: "expenses", debts: "expenses", instalments: "expenses" }
 
-/** A transfer shows an arrow (out or in) and its description; the other account is not shown. */
-function describe(item, target) {
-  if (target !== "transfers") {
-    return item?.description ?? "-"
+/** A transfer has no category: where it goes, it shows whether the money leaves the source or arrives. The other account is not shown. */
+function direction(item) {
+  if (!item) {
+    return "-"
   }
 
-  const arrow = item.direction === "out" ? "→" : "←"
-
-  // A non-breaking space keeps the arrow with the first word of the description.
-  return item.description ? `${arrow}\u00A0${item.description}` : arrow
+  return item.direction === "out" ? "⬆️" : "⬇️"
 }
 
 function ShownItem({ categories, setState, item, source, target = "expenses", className = null, openModal = () => null }) {
@@ -87,11 +84,11 @@ function ShownItem({ categories, setState, item, source, target = "expenses", cl
     <>
       <TableCell className={className}>{formatDate(item?.occurrence_date ?? item?.date)}</TableCell>
       <TableCell className={className} sx={{ whiteSpace: "nowrap" }}>{numberFormat(monthlyAmount(item) ?? "-", 2, currencySymbol(source.currency))}</TableCell>
-      {/* Incomes and transfers have no category: the description takes its column too. */}
-      {target === "incomes" || target === "transfers" ?
-        <TableCell className={className} colSpan={2}>{describe(item, target)}</TableCell> :
+      {/* Incomes have no category: the description takes its column too. */}
+      {target === "incomes" ?
+        <TableCell className={className} colSpan={2}>{item?.description ?? "-"}</TableCell> :
         <>
-          <TableCell className={className}>{categories[item?.category_id] ?? "-"}</TableCell>
+          <TableCell className={className}>{target === "transfers" ? direction(item) : categories[item?.category_id] ?? "-"}</TableCell>
           <TableCell className={className}>{item?.description ?? "-"}</TableCell>
         </>
       }
@@ -122,15 +119,63 @@ function ShownItem({ categories, setState, item, source, target = "expenses", cl
   )
 }
 
+/**
+ * The cells of a debt in its column (a debt has no source, so it is not a group of a source): its date, what it was, whom it is owed to (where the
+ * category goes), its description, and `Pay`, ✎ and ⌫. A debt is deleted without its payments: they stay as ordinary expenses.
+ */
+function DebtCells({ debt, setState, className, simple, openDebtModal, payDebt }) {
+  const navigate = useNavigate()
+
+  function destroy() {
+    if (!confirm("Delete this debt? Its payments stay as ordinary expenses.")) {
+      return
+    }
+
+    setState(prev => ({ ...prev, loading: true }))
+
+    axios.delete(`${api_url}/debts/${debt.id}`, { headers: { Authorization: `Bearer ${localStorage.getItem("token")}` } })
+    .then(() => window.location.reload())
+    .catch(err => {
+      setState(prev => ({ ...prev, loading: false }))
+
+      if (err?.status === 401) {
+        localStorage.removeItem("token")
+        navigate("/login")
+      }
+    })
+  }
+
+  return (
+    <>
+      <TableCell className={className}>{formatDate(debt.date)}</TableCell>
+      {/* What is left to pay (the whole amount while nothing is paid); the amount of the debt and what is paid are in the tooltip. */}
+      <TableCell className={className} sx={{ whiteSpace: "nowrap" }}>
+        <Tooltip title={`of ${numberFormat(debt.amount, 2, "$")} · paid ${numberFormat(debt.paid, 2, "$")}`}>
+          <span>{numberFormat(debt.pending, 2, "$")}</span>
+        </Tooltip>
+      </TableCell>
+      <TableCell className={className}>{debt.person}</TableCell>
+      <TableCell className={className}>{debt.description ?? "-"}</TableCell>
+      {!simple && <TableCell className={className}>
+        <ButtonGroup size="small">
+          <Button variant="contained" color="warning" onClick={() => openDebtModal(debt)}>✎</Button>
+          <Button variant="contained" color="error" onClick={destroy}>⌫</Button>
+          <Button variant="contained" sx={{ bgcolor: CHIP_COLORS.peopleDebts, color: "rgba(0, 0, 0, 0.87)", fontWeight: "bold", "&:hover": { bgcolor: "#ffa726" } }} title="Pay" aria-label="Pay" disabled={debt.pending < 0.005} onClick={() => payDebt(debt)}>$</Button>
+        </ButtonGroup>
+      </TableCell>}
+    </>
+  )
+}
+
 function SimpleItem({ categories, className, item, source, target = "expenses" }) {
   return (
     <>
       <TableCell className={className}>{formatDate(item?.occurrence_date ?? item?.date)}</TableCell>
       <TableCell className={className} sx={{ whiteSpace: "nowrap" }}>{numberFormat(monthlyAmount(item) ?? "-", 2, currencySymbol(source.currency))}</TableCell>
-      {target === "incomes" || target === "transfers" ?
-        <TableCell className={className} colSpan={2}>{item ? describe(item, target) : "-"}</TableCell> :
+      {target === "incomes" ?
+        <TableCell className={className} colSpan={2}>{item?.description ?? "-"}</TableCell> :
         <>
-          <TableCell className={className}>{categories[item?.category_id] ?? "-"}</TableCell>
+          <TableCell className={className}>{target === "transfers" ? direction(item) : categories[item?.category_id] ?? "-"}</TableCell>
           <TableCell className={className}>{item?.description ?? "-"}</TableCell>
         </>
       }
@@ -138,8 +183,12 @@ function SimpleItem({ categories, className, item, source, target = "expenses" }
   )
 }
 
-/** Rows go cash expenses, instalments, transfers and incomes; `rows` has the height of each group. */
-export function ExpenseItem({ index, rows, state, setState, openModal, openIncomeModal, openTransferModal, categories }) {
+/**
+ * Rows go by group, in the order of `TABLE_GROUPS`; `rows` has the height of each group. The debts have a column of their own at the end: the
+ * debt `index` is on the row `index`, which is always one of the expenses (the first group, with no colour), because the table makes that group
+ * at least as tall as the number of debts; where a source has no expense there is a `-`.
+ */
+export function ExpenseItem({ index, rows, debts = [], state, setState, openModal, openIncomeModal, openTransferModal, openDebtModal = () => null, payDebt = () => null, categories }) {
   let position = index
   let group = TABLE_GROUPS[0]
 
@@ -184,6 +233,18 @@ export function ExpenseItem({ index, rows, state, setState, openModal, openIncom
 
         return Array(5).fill(null).map((_, i) => <TableCell key={`r${index}esp_${i}`} className={className}>-</TableCell>)
       })}
+      {debts.length > 0 && (debts[index]
+        ? <DebtCells
+          debt={debts[index]}
+          setState={setState}
+          simple={state.simple}
+          // No fill of its own (the header says it is the debts); the orange is the one of the payments, in the sources.
+          className={state.highlight?.type === "debt" && state.highlight?.id === debts[index].id ? "highlight" : undefined}
+          openDebtModal={openDebtModal}
+          payDebt={payDebt}
+        />
+        // The bands of the groups run through this column too: its empty cells take the colour of the row.
+        : Array(state.simple ? 4 : 5).fill(null).map((_, i) => <TableCell key={`r${index}debt_${i}`} className={className} />))}
     </TableRow>
   )
 }

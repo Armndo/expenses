@@ -2,8 +2,8 @@ import { api_url, env_name } from "@/env"
 import axios from "axios"
 import { useEffect, useState } from "react"
 import { useNavigate } from "react-router-dom"
-import { CHIP_COLORS, DEFAULT_SORT, EVERY_OPTIONS, billingOf, chargesIn, debtsOf, emptyFilters, SORT_OPTIONS, activeSources, defaultTransferFrom, incomeSources, numberFormat, rateFormat, sortSources, standardDate, withRecurring } from "@/utils/functions"
-import { OverviewModal, ExpensesModal, ExpensesTable, IncomesModal, ManageModal, MonthPicker, RatesModal, SearchModal, SettingsModal, TransfersModal, ViewBar } from "@/components"
+import { CHIP_COLORS, DEFAULT_SORT, EVERY_OPTIONS, billingOf, chargesIn, debtsAvailable, debtsOf, emptyFilters, paymentFor, withDebtPayments, SORT_OPTIONS, activeSources, defaultTransferFrom, incomeSources, numberFormat, rateFormat, sortSources, standardDate, withRecurring } from "@/utils/functions"
+import { DebtModal, OverviewModal, ExpensesModal, ExpensesTable, IncomesModal, ManageModal, MonthPicker, RatesModal, SearchModal, SettingsModal, TransfersModal, ViewBar } from "@/components"
 import { TYPE_COLORS } from "@/components/ViewBar/TypeChips"
 import "./MainView.css"
 import { ChevronLeft, ChevronRight, Logout } from "@mui/icons-material"
@@ -13,7 +13,7 @@ import { Box, Button, Card, CardActions, CardContent, CardHeader, Chip, Tooltip,
  * The buttons that add a record are the same outline for the three, with a dot of the colour of its type (the `In full` outline, the green of the
  * incomes, the amber of the transfers); under the pointer the button fills with that colour (the grey of `Spent` for the expenses, which have no fill).
  */
-const HOVER_COLORS = { expenses: CHIP_COLORS.spent, incomes: TYPE_COLORS.incomes, transfers: TYPE_COLORS.transfers }
+const HOVER_COLORS = { expenses: CHIP_COLORS.spent, incomes: TYPE_COLORS.incomes, transfers: TYPE_COLORS.transfers, debts: TYPE_COLORS.debts }
 
 function typeButton(type) {
   return {
@@ -24,7 +24,7 @@ function typeButton(type) {
 }
 
 // The dot is filled in the colour of its type (the grey of `Spent` for the expenses, whose chip has no fill).
-const DOT_COLORS = { expenses: CHIP_COLORS.spent, incomes: TYPE_COLORS.incomes, transfers: TYPE_COLORS.transfers }
+const DOT_COLORS = { expenses: CHIP_COLORS.spent, incomes: TYPE_COLORS.incomes, transfers: TYPE_COLORS.transfers, debts: TYPE_COLORS.debts }
 
 function TypeDot({ type }) {
   return <Box component="span" className="type-dot" sx={{ display: "inline-block", width: 10, height: 10, borderRadius: "50%", background: DOT_COLORS[type], border: `1px solid ${DOT_COLORS[type]}` }} />
@@ -38,11 +38,14 @@ function money(value) {
 const SUMMARY_CHIPS = [
   { key: "spent", title: "Spent", sx: { background: CHIP_COLORS.spent } },
   { key: "recurring", title: "Recurring", sx: { background: CHIP_COLORS.recurring } },
+  // What the expenses that pay a debt cost this month (already in `Spent`), and what is still owed to people (it lowers the balance).
+  { key: "debt_payments", title: "Debt payments", sx: { background: CHIP_COLORS.peopleDebts } },
   { key: "cash", title: "Debit", sx: { background: CHIP_COLORS.debit } },
   { key: "debt", title: "Credit", sx: { background: CHIP_COLORS.debt } },
   { key: "last_month_owed", title: "Last month due", sx: { background: CHIP_COLORS.lastMonthOwed } },
   { key: "last_month_paid", title: "Last month paid", sx: { background: CHIP_COLORS.lastMonthPaid } },
   { key: "pending_instalments", title: "Pending instalments", sx: { background: CHIP_COLORS.instalments } },
+  { key: "pending_debts", title: "Debt", sx: { background: CHIP_COLORS.peopleDebts } },
   { key: "total_money", title: "Balance", sx: { background: CHIP_COLORS.balance } },
 ]
 
@@ -98,6 +101,8 @@ export function MainView({ }) {
     // The debts made in the month on screen (they come with `GET /data`) and all of them (`GET /debts`, `null` until they arrive or when the API has no debts).
     debts: [],
     allDebts: null,
+    debtModal: false,
+    debt: null,
   })
 
   const navigate = useNavigate()
@@ -124,9 +129,9 @@ export function MainView({ }) {
     .then(res => setState(prev => ({
       ...prev,
       date,
-      // The recurring expenses come in `expenses`: here they are a group of their own (`recurring`).
-      rawSources: withRecurring(res.data.expenses),
-      sources: sortSources(withRecurring(res.data.expenses), prev.sort, res.data.categories),
+      // The recurring expenses and the ones that pay a debt come in `expenses`: here they are groups of their own (`recurring`, `debts`).
+      rawSources: withDebtPayments(withRecurring(res.data.expenses)),
+      sources: sortSources(withDebtPayments(withRecurring(res.data.expenses)), prev.sort, res.data.categories),
       categories: res.data.categories,
       filters: prev.filtersMonth === date ? prev.filters : emptyFilters(prev.filters.types),
       filtersMonth: date,
@@ -266,6 +271,19 @@ export function MainView({ }) {
     }))
   }
 
+  function openDebtModal(debt = {}) {
+    setState(prev => ({
+      ...prev,
+      debtModal: true,
+      debt: { date: standardDate(), person: "", amount: null, description: null, category_id: null, ...debt },
+    }))
+  }
+
+  /** `Pay` on a debt: a new expense already linked to it, with its category, to choose the amount and the source. */
+  function payDebt(debt) {
+    openModal(paymentFor(debt))
+  }
+
   function openIncomeModal(income = {}) {
     // An income goes to a debit account: the only one, or the last source used if it is one.
     const accounts = incomeSources(state.sources, null)
@@ -389,6 +407,10 @@ export function MainView({ }) {
         state={state}
         setState={setState}
       />
+      <DebtModal
+        state={state}
+        setState={setState}
+      />
       <IncomesModal
         state={state}
         setState={setState}
@@ -435,7 +457,7 @@ export function MainView({ }) {
           subheader={<Box className="summary-chips" sx={{ display: "flex", flexWrap: "wrap", gap: ".5rem", mt: ".5rem" }}>
             {/* The API sends null when there is no value (before the balance start month, or with a missing
                 exchange rate): that chip is left out instead of showing a dash. */}
-            {SUMMARY_CHIPS.filter(chip => state.summary?.[chip.key] != null && (!["recurring", "pending_instalments", "last_month_owed", "last_month_paid"].includes(chip.key) || Math.abs(state.summary[chip.key]) >= 0.005)).map(chip => <Tooltip key={chip.key} title={chip.title}>
+            {SUMMARY_CHIPS.filter(chip => state.summary?.[chip.key] != null && (!["recurring", "debt_payments", "pending_instalments", "pending_debts", "last_month_owed", "last_month_paid"].includes(chip.key) || Math.abs(state.summary[chip.key]) >= 0.005)).map(chip => <Tooltip key={chip.key} title={chip.title}>
               <Chip size="small" sx={chip.sx} label={money(state.summary[chip.key])} />
             </Tooltip>)}
             {state.summary?.budget_carry != null && Math.abs(state.summary.budget_carry) >= 0.005 && (({ label, color }) => <Tooltip title="Budget carried over from the previous months">
@@ -461,6 +483,7 @@ export function MainView({ }) {
           <Button size="small" variant="outlined" sx={typeButton("expenses")} startIcon={<TypeDot type="expenses" />} onClick={() => openModal()}>Expense</Button>
           <Button size="small" variant="outlined" sx={typeButton("incomes")} startIcon={<TypeDot type="incomes" />} onClick={() => openIncomeModal()}>Income</Button>
           <Button size="small" variant="outlined" sx={typeButton("transfers")} startIcon={<TypeDot type="transfers" />} onClick={() => openTransferModal()}>Transfer</Button>
+          {debtsAvailable(state.allDebts) && <Button size="small" variant="outlined" sx={typeButton("debts")} startIcon={<TypeDot type="debts" />} onClick={() => openDebtModal()}>Debt</Button>}
           <Button size="small" color="primary" variant="contained" onClick={openOverview}>Overview</Button>
           <Button size="small" color="secondary" variant="outlined" onClick={() => setState(prev => ({ ...prev, manageModal: true }))} disabled={state.editing}>Manage</Button>
           <Button size="small" color="secondary" variant="outlined" onClick={openSettingsModal} disabled={state.editing}>Settings</Button>
@@ -474,6 +497,8 @@ export function MainView({ }) {
             openModal={openModal}
             openIncomeModal={openIncomeModal}
             openTransferModal={openTransferModal}
+            openDebtModal={openDebtModal}
+            payDebt={payDebt}
           />
         </CardContent>
       </Card>

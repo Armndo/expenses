@@ -121,6 +121,11 @@ export function expenseError(expense) {
     return "Incorrect 'Instalments' format."
   }
 
+  // Converting the expense into a debt: it needs to say whom it is owed to.
+  if (billing === "debt" && !`${expense.person ?? ""}`.trim()) {
+    return "Write who it is owed to."
+  }
+
   if (billing === "repeats") {
     if (expense.recurs_every === null || !Number.isInteger(+expense.recurs_every) || +expense.recurs_every < 1 || +expense.recurs_every > 60) {
       return "Incorrect 'Every' format."
@@ -142,6 +147,7 @@ export function expensePayload(expense) {
   delete rest.billing
   delete rest.custom_every
   delete rest.scope
+  delete rest.person
 
   // To cut, the new rule starts on the charge that is cut: the date of the rule is not sent (the API would not read it).
   if (scopeOf(expense) === "following") {
@@ -154,5 +160,7 @@ export function expensePayload(expense) {
     instalments: billing === "instalments" ? +expense.instalments : null,
     recurs_every: billing === "repeats" ? +expense.recurs_every : null,
     ends_on: billing === "repeats" && expense.ends_on ? expense.ends_on : null,
+    // The debt it pays: only a plain expense can pay one.
+    debt_id: billing === "one" ? (expense.debt_id ?? null) : null,
   }
 }

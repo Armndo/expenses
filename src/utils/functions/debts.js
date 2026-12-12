@@ -1,3 +1,8 @@
+import { formatDate } from "./formatDate"
+import { filterDebts } from "./filters"
+import { numberFormat } from "./numberFormat"
+import { sortItems } from "./sorting"
+
 /*
  * The debts (phase 3.10b): what the user owes to a person for something that person paid for them. `GET /data` sends the ones made in the
  * month on screen (`debts`, each with `paid` and `pending` as of that month) and `GET /debts` all of them, which the form of an expense
@@ -12,7 +17,134 @@ export function debtsOf(data, fallback = []) {
   return Array.isArray(data?.debts) ? data.debts : fallback
 }
 
+/**
+ * The sources with the expenses that pay a debt (the ones with a `debt_id`) in a group of their own, `debts` (and `debts_count`), so every
+ * piece that works by group (the table, the chips, the filters, the order) sees one more, as with `withRecurring`. An API that does not
+ * send `debt_id` leaves everything in `expenses`.
+ */
+export function withDebtPayments(sources) {
+  return sources.map(source => {
+    const debts = (source.expenses ?? []).filter(expense => expense.debt_id !== null && expense.debt_id !== undefined)
+    const expenses = (source.expenses ?? []).filter(expense => expense.debt_id === null || expense.debt_id === undefined)
+
+    return { ...source, expenses, expenses_count: expenses.length, debts, debts_count: debts.length }
+  })
+}
+
+/** The types of the filters to leave out while the API has no debts: asking it for `debts` would be an error. */
+export function hiddenTypes(allDebts) {
+  return debtsAvailable(allDebts) ? [] : ["debts"]
+}
+
 /** Whether the API knows about debts: it answered `GET /debts` with a list (maybe an empty one). */
 export function debtsAvailable(allDebts) {
   return Array.isArray(allDebts)
+}
+
+// ---- the form of a debt, the conversion and the payments
+
+/** What is wrong with the debt of its form, as the text to show, or `null` when it can be saved (the same rules as the API). */
+export function debtError(debt) {
+  if (!`${debt.person ?? ""}`.trim()) {
+    return "Write who it is owed to."
+  }
+
+  if (debt.amount === null || debt.amount === undefined || debt.amount === "" || isNaN(debt.amount) || +debt.amount <= 0) {
+    return "Incorrect 'Amount' format."
+  }
+
+  if (!/^\d{4}-\d{2}-\d{2}/.test(debt.date ?? "")) {
+    return "Choose a date."
+  }
+
+  return null
+}
+
+/** What goes to the API to create or edit a debt (a debt is in pesos). */
+export function debtPayload(debt) {
+  return {
+    person: debt.person.trim(),
+    amount: +debt.amount,
+    date: debt.date.slice(0, 10),
+    description: debt.description ? debt.description : null,
+  }
+}
+
+/**
+ * Whether an expense can be converted into a debt (from what it was before editing, not from the form): a plain one that is not a
+ * refund, does not pay a debt already and is in pesos (a debt is in pesos). The API refuses the rest.
+ */
+export function canConvert(original, source) {
+  return !!original?.id && +original.amount > 0 && !original.debt_id
+    && (original.instalments === null || original.instalments === undefined)
+    && (original.recurs_every === null || original.recurs_every === undefined)
+    && (source?.currency ?? "MXN") === "MXN"
+}
+
+/** What goes to the API to convert the expense of the form into a debt, with what the form says (the person is the one new field). */
+export function convertPayload(expense) {
+  return { from_expense_id: expense.id, ...debtPayload(expense) }
+}
+
+/** The debts an expense can pay: the ones with something left, and the one it already pays, newest first. */
+export function payableDebts(allDebts, currentId = null) {
+  return (allDebts ?? [])
+    .filter(debt => debt.pending >= 0.005 || debt.id === currentId)
+    .sort((a, b) => `${b.date}`.localeCompare(`${a.date}`) || b.id - a.id)
+}
+
+/** How a debt reads in the selector of an expense: `Larry · rx 9070 xt · $13,076.12 left`. */
+export function debtOptionLabel(debt) {
+  return [debt.person, debt.description || formatDate(debt.date), `${numberFormat(debt.pending, 2, "$")} left`].join(" · ")
+}
+
+/** The expense that `Pay` opens: new, linked to the debt, with the description `PAGO` and the person; the amount is left empty. */
+export function paymentFor(debt) {
+  return { debt_id: debt.id, description: `PAGO ${debt.person}`, amount: null }
+}
+
+/**
+ * What the form of an expense says about the debt it pays: how much is left of it before and after this payment, or `null` when it pays none,
+ * has no amount yet or changes nothing. A payment that was already this debt's (an expense being edited) is taken back first, because what is
+ * left of the debt already has it paid.
+ */
+export function debtPreview(allDebts, record, original) {
+  const debt = (allDebts ?? []).find(candidate => candidate.id === record?.debt_id)
+  const amount = +record?.amount
+
+  if (!debt || record?.amount === null || record?.amount === "" || !Number.isFinite(amount) || amount === 0) {
+    return null
+  }
+
+  const was = original?.debt_id === debt.id && Number.isFinite(+original.amount) ? +original.amount : 0
+  const before = debt.pending
+  const after = Math.max(0, Math.round((before + was - amount) * 100) / 100)
+
+  return Math.abs(after - before) < 0.005 ? null : { person: debt.person, before, after }
+}
+
+/** What the column of the debts adds up: what was made, what has been paid and what is left. */
+export function debtTotals(debts) {
+  const sum = key => debts.reduce((total, debt) => total + debt[key], 0)
+
+  return { amount: sum("amount"), paid: sum("paid"), pending: sum("pending") }
+}
+
+let last = null
+
+/**
+ * The debts of the month to show in their column: sorted like the rows of a group and after the filters of the month (the type `debts`, the text,
+ * the category and the amount). The table and every row ask for it, so the last answer is kept while nothing it depends on changes.
+ */
+export function visibleDebts(state) {
+  if (last && last.debts === state.debts && last.filters === state.filters && last.sort === state.sort && last.categories === state.categories) {
+    return last.result
+  }
+
+  const names = Object.fromEntries((state.categories ?? []).map(category => [category.id, category.name]))
+  const result = filterDebts(sortItems(state.debts ?? [], state.sort, "debts", names), state.filters, { categories: state.categories })
+
+  last = { debts: state.debts, filters: state.filters, sort: state.sort, categories: state.categories, result }
+
+  return result
 }

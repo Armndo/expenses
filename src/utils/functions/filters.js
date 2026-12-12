@@ -87,7 +87,7 @@ function every(source, group, items, filters, context, needles) {
 
     if (needles.length > 0) {
       const amount = group === "transfers" ? item.signed_amount : item.amount
-      const haystack = normalizeText([item.description, category?.name, category?.alias, source.name, item.counterpart_name, amount, Number(amount).toFixed(2)].join(" "))
+      const haystack = normalizeText([item.description, category?.name, category?.alias, source.name, item.counterpart_name, item.person, amount, Number(amount).toFixed(2)].join(" "))
 
       return needles.every(needle => haystack.includes(needle))
     }
@@ -111,12 +111,26 @@ export function filterSources(sources, filters, { categories = [], rates = {} } 
 
   return sources.map(source => ({
     ...source,
-    expenses: every(source, "expenses", source.expenses ?? [], filters, context, needles),
-    recurring: every(source, "recurring", source.recurring ?? [], filters, context, needles),
-    instalments: every(source, "instalments", source.instalments ?? [], filters, context, needles),
-    incomes: every(source, "incomes", source.incomes ?? [], filters, context, needles),
-    transfers: source.transfers ? every(source, "transfers", source.transfers, filters, context, needles) : source.transfers,
+    ...Object.fromEntries(TABLE_GROUPS.map(group => [
+      group.key,
+      group.optional && !source[group.key] ? source[group.key] : every(source, group.key, source[group.key] ?? [], filters, context, needles),
+    ])),
   }))
+}
+
+/**
+ * The debts of the month (the column of their own) that pass the filters: the `debts` type, the text (the person too), the category and the
+ * amount, like the rows of a group. A debt is in pesos and has no source.
+ */
+export function filterDebts(debts, filters, { categories = [], rates = {} } = {}) {
+  if (!filters || !hasFilters(filters)) {
+    return debts
+  }
+
+  const context = { categories: new Map(categories.map(category => [category.id, category])), rates }
+  const needles = normalizeText(filters.text).split(/\s+/).filter(Boolean)
+
+  return every({ name: "Debts", currency: "MXN" }, "debts", debts, filters, context, needles)
 }
 
 /** The smallest and the largest amount in pesos of the month's expenses, recurring ones and instalments (the hints of the amount fields). */
@@ -154,7 +168,8 @@ export function filterCounts(all, shown) {
     for (const source of sources) {
       for (const group of GROUPS) {
         for (const item of source[group] ?? []) {
-          set.add(`${group === "instalments" || group === "recurring" ? "expenses" : group}-${item.id}`)
+          // The rows of every kind of expense are expenses of the same table: one id counts once.
+          set.add(`${TABLE_GROUPS.find(candidate => candidate.key === group).record}-${item.id}`)
         }
       }
     }

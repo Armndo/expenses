@@ -17,7 +17,7 @@ const sources = [
     transfers: [{ id: 5, date: "2026-11-06", signed_amount: -1500, amount: 1500, description: "Pago", counterpart_name: "Invex" }],
   },
 ]
-const all = { expenses: true, recurring: true, instalments: true, incomes: true, transfers: true }
+const all = { expenses: true, recurring: true, debts: true, instalments: true, incomes: true, transfers: true }
 const f = patch => ({ ...emptyFilters(all), ...patch })
 const ids = (result, group) => result.flatMap(source => source[group].map(item => item.id))
 const filter = (patch, context = { categories, rates }) => filterSources(sources, f(patch), context)
@@ -107,6 +107,33 @@ describe("filterBounds and filterCounts", () => {
 
   it("counts a transfer once, though it is on two sources", () => {
     expect(filterCounts(sources, filter({ text: "azteca" }))).toEqual({ records: 1, totalRecords: 6, sources: 1, totalSources: 2 })
+  })
+})
+
+describe("filterSources: the expenses that pay a debt", () => {
+  const withDebts = [
+    {
+      id: 1, name: "Azteca", currency: "MXN", expenses: [{ id: 1, date: "2026-11-02", amount: 100, description: "Tacos", category_id: 1 }],
+      debts: [{ id: 2, date: "2026-11-27", amount: 2495.23, description: "PAGO larry 1/6", category_id: 2, debt_id: 7 }], instalments: [], incomes: [], transfers: [],
+    },
+  ]
+  const run = patch => filterSources(withDebts, f(patch), { categories, rates })
+
+  it("is a group of its own: the debts type turns it off without touching the expenses", () => {
+    expect(ids(run({ types: { ...all, debts: false } }), "debts")).toEqual([])
+    expect(ids(run({ types: { ...all, debts: false } }), "expenses")).toEqual([1])
+    expect(ids(run({ types: { ...all, expenses: false } }), "debts")).toEqual([2])
+  })
+
+  it("answers to the text, the category and the amount like an expense", () => {
+    expect(ids(run({ text: "larry" }), "debts")).toEqual([2])
+    expect(ids(run({ categories: [2] }), "debts")).toEqual([2])
+    expect(ids(run({ min: 1000 }), "debts")).toEqual([2])
+    expect(ids(run({ max: 1000 }), "debts")).toEqual([])
+  })
+
+  it("is counted as a record of the month", () => {
+    expect(filterCounts(withDebts, run({ text: "larry" }))).toEqual({ records: 1, totalRecords: 2, sources: 1, totalSources: 1 })
   })
 })
 

@@ -1,5 +1,5 @@
 /* eslint-disable react/prop-types -- the project has no PropTypes; `state` is the one big object of MainView */
-import { FILTER_TYPES, SORT_OPTIONS, activeFilterCount, emptyFilters, filterBounds, filterCategories, filterCounts, filterSources, hasFilters, numberFormat, saveTypes } from "@/utils/functions"
+import { FILTER_TYPES, SORT_OPTIONS, activeFilterCount, emptyFilters, filterBounds, filterCategories, filterCounts, filterSources, hasFilters, hiddenTypes, numberFormat, saveTypes } from "@/utils/functions"
 import { Clear, FilterList, Search, Sort } from "@mui/icons-material"
 import { Autocomplete, Badge, Box, Button, IconButton, InputAdornment, MenuItem, Popover, Select, TextField, Typography } from "@mui/material"
 import { useMemo, useState } from "react"
@@ -99,7 +99,7 @@ export function ViewBar({ state, setState, changeSort }) {
       <Box sx={{ p: "1rem", width: "min(92vw, 360px)", display: "flex", flexDirection: "column", gap: "1rem" }}>
         <Box>
           <Typography variant="caption" color="text.secondary">Type</Typography>
-          <TypeChips types={filters.types} onChange={types => change({ types })} />
+          <TypeChips types={filters.types} onChange={types => change({ types })} hide={hiddenTypes(state.allDebts)} />
         </Box>
 
         <Autocomplete

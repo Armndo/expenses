@@ -1,6 +1,6 @@
 import { api_url } from "@/env"
 import { RecordPreview } from "@/components/RecordPreview/RecordPreview"
-import { EVERY_OPTIONS, activeCategories, activeSources, billingOf, canCut, expenseError, expensePayload, filterCategories, formatDate, rememberPeriod, scopeOf, scopeQuery, sourceOptionLabel, startOf } from "@/utils/functions"
+import { EVERY_OPTIONS, activeCategories, activeSources, billingOf, canConvert, canCut, convertPayload, debtOptionLabel, debtsAvailable, expenseError, expensePayload, filterCategories, formatDate, payableDebts, rememberPeriod, scopeOf, scopeQuery, sourceOptionLabel, startOf } from "@/utils/functions"
 import { AttachMoneyTwoTone, CalendarMonthTwoTone, CategoryTwoTone, CreditCardTwoTone, EventRepeatTwoTone, RepeatTwoTone, TextSnippetTwoTone } from "@mui/icons-material"
 import { Autocomplete, Button, Card, CardActions, CardContent, CardHeader, Checkbox, FormControl, FormControlLabel, FormGroup, Box, InputAdornment, InputLabel, MenuItem, Radio, RadioGroup, Select, TextField, ToggleButton, ToggleButtonGroup, Typography } from "@mui/material"
 import axios from "axios"
@@ -115,6 +115,45 @@ export function ExpensesModal({ state, setState }) {
     })
   }
 
+  /**
+   * Converts the expense that is being edited into a debt (phase 3.10b): the debt takes what the form says plus the person, and the expense is
+   * deleted, so it leaves its account and `Spent`; its payments are linked to the debt afterwards, from the expense that pays it.
+   */
+  function convert() {
+    const error = expenseError(state.expense)
+
+    if (error) {
+      alert(error)
+      return
+    }
+
+    if (!confirm("This expense becomes a debt: it leaves its account and Spent, and what you pay of it counts when you pay it. Continue?")) {
+      return
+    }
+
+    setState(prev => ({ ...prev, loading: true }))
+
+    axios.post(`${api_url}/debts`, convertPayload(state.expense), { headers: { Authorization: `Bearer ${localStorage.getItem("token")}` } })
+    .then(res => {
+      // The debt is in the column of the month of its date.
+      rememberPeriod(`${res?.data?.date ?? state.expense.date}`.slice(0, 7))
+      window.location.reload()
+    })
+    .catch(err => {
+      setState(prev => ({ ...prev, loading: false }))
+
+      if (err?.status === 401) {
+        localStorage.removeItem("token")
+        navigate("/login")
+      }
+    })
+  }
+
+  /** The debt this expense pays (`null` for none). */
+  function selectDebt(value) {
+    setState(prev => ({ ...prev, expense: { ...prev.expense, debt_id: value } }))
+  }
+
   /** How the expense bills: one payment, instalments or a repetition. Choosing one clears what the others use (the API takes only one of them). */
   function setBilling(mode) {
     setState(prev => ({
@@ -171,14 +210,19 @@ export function ExpensesModal({ state, setState }) {
   // Editing a charge of a rule: it can cut (this and the following) or change all of it; the first charge has nothing before it to keep.
   const cuts = !!state.expense?.id && canCut(state.expense) && billing === "repeats"
   const following = scopeOf(state.expense ?? {}) === "following"
+  // Becoming a debt: only an expense that is saved and plain, in pesos and that does not pay a debt (`canConvert`), and with an API that has debts.
+  const debtMode = billing === "debt"
+  const convertible = debtsAvailable(state.allDebts) && canConvert(state.expenseOriginal, state.sources?.find(source => source.id === state.expenseOriginal?.source_id))
+  // The debts a plain expense can pay.
+  const payable = debtsAvailable(state.allDebts) && billing === "one" ? payableDebts(state.allDebts, state.expense?.debt_id ?? null) : []
 
   return (
     state.modal && <div className={`expenses-modal show`} onClick={closeModal}>
       <Card elevation={5} sx={{ borderRadius: "1rem" }} onClick={e => e.stopPropagation()}>
-        <CardHeader title="Add Expense" />
+        <CardHeader title={debtMode ? "Convert to Debt" : "Add Expense"} />
         <CardContent>
           <form onSubmit={() => null}>
-            <FormControl fullWidth>
+            {!debtMode && <FormControl fullWidth>
               <InputLabel id="select-source" required>Source</InputLabel>
               <Select
                 labelId="select-source"
@@ -193,11 +237,21 @@ export function ExpensesModal({ state, setState }) {
               >
                 {activeSources(state.sources, state.expense?.source_id).map(source => <MenuItem key={`source_${source.id}`} value={source.id}>{sourceOptionLabel(source)}</MenuItem>)}
               </Select>
-            </FormControl>
+            </FormControl>}
+            {debtMode && <Autocomplete
+              freeSolo
+              fullWidth
+              sx={{ mb: "1rem" }}
+              options={[...new Set((state.allDebts ?? []).map(debt => debt.person))]}
+              inputValue={state.expense?.person ?? ""}
+              onInputChange={(_, value) => editExpense("expense", "person", value)}
+              renderInput={params => <TextField {...params} required label="Owed to" placeholder="Whom you owe" />}
+            />}
             {following ? <Typography variant="body2" color="text.secondary" sx={{ mb: ".5rem" }}>
               Starts on the charge of <strong>{formatDate(state.expense.occurrence_date)}</strong>
             </Typography> : <TextField
-              sx={{ width: "100%" }}
+              // In the debt mode there is no "Billed next period?" under it to give the amount some air.
+              sx={{ width: "100%", mb: debtMode ? "1rem" : 0 }}
               required
               type="date"
               label={billing === "repeats" ? "First charge" : "Date"}
@@ -212,7 +266,7 @@ export function ExpensesModal({ state, setState }) {
                 }
               }}
             />}
-            <FormGroup sx={{ float: "right" }}>
+            {!debtMode && <FormGroup sx={{ float: "right" }}>
               <FormControlLabel
                 control={<Checkbox
                   onChange={e => editExpense("expense", "next", e.target.checked)}
@@ -223,7 +277,7 @@ export function ExpensesModal({ state, setState }) {
                 label="Billed next period?"
                 labelPlacement="start"
                 sx={{ mr: 0, "& .MuiFormControlLabel-label": { fontSize: ".75rem" }}} />
-            </FormGroup>
+            </FormGroup>}
             <TextField
               required
               sx={{ width: "100%", mb: "1rem" }}
@@ -249,6 +303,7 @@ export function ExpensesModal({ state, setState }) {
                 <ToggleButton value="one">One payment</ToggleButton>
                 <ToggleButton value="instalments">Instalments</ToggleButton>
                 <ToggleButton value="repeats">Repeats</ToggleButton>
+                {convertible && <ToggleButton value="debt">Debt</ToggleButton>}
               </ToggleButtonGroup>
             </Box>
             {billing === "instalments" && <TextField
@@ -315,7 +370,7 @@ export function ExpensesModal({ state, setState }) {
                 slotProps={{ inputLabel: { shrink: true }, htmlInput: { min: startOf(state.expense ?? {}) ?? undefined } }}
               />
             </Box>}
-            <RecordPreview state={state} kind="expense" />
+            {!debtMode && <RecordPreview state={state} kind="expense" />}
             <Autocomplete
               fullWidth
               autoHighlight
@@ -344,6 +399,18 @@ export function ExpensesModal({ state, setState }) {
                 }}
               />}
             />
+            {payable.length > 0 && <FormControl fullWidth sx={{ mb: "1rem" }}>
+              <InputLabel id="select-debt">Pays debt</InputLabel>
+              <Select
+                labelId="select-debt"
+                label="Pays debt"
+                value={state.expense?.debt_id ?? ""}
+                onChange={e => selectDebt(e.target.value === "" ? null : +e.target.value)}
+              >
+                <MenuItem value="">None</MenuItem>
+                {payable.map(debt => <MenuItem key={`debt_${debt.id}`} value={debt.id}>{debtOptionLabel(debt)}</MenuItem>)}
+              </Select>
+            </FormControl>}
             <TextField
               sx={{ width: "100%", mb: "1rem" }}
               label="Description"
@@ -366,7 +433,7 @@ export function ExpensesModal({ state, setState }) {
           </form>
         </CardContent>
         <CardActions sx={{ p: "1rem" }}>
-          <Button color="success" type="button" variant="contained" onClick={() => state.expense?.id ? update() : store()}>{state.expense?.id ? "update" : "save"}</Button>
+          <Button color="success" type="button" variant="contained" onClick={() => debtMode ? convert() : state.expense?.id ? update() : store()}>{debtMode ? "convert to debt" : state.expense?.id ? "update" : "save"}</Button>
           <Button color="error" type="button" variant="contained"  onClick={closeModal}>Close</Button>
         </CardActions>
       </Card>
