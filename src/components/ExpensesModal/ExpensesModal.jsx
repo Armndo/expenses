@@ -371,34 +371,35 @@ export function ExpensesModal({ state, setState }) {
               />
             </Box>}
             {!debtMode && <RecordPreview state={state} kind="expense" />}
-            <Autocomplete
-              fullWidth
-              autoHighlight
-              sx={{ mb: "1rem" }}
-              options={activeCategories(state.categories, state.expense?.category_id)}
-              value={activeCategories(state.categories, state.expense?.category_id).find(category => category.id === state.expense?.category_id) ?? null}
-              onChange={(_, category) => selectCategory(category ? category.id : 0)}
-              getOptionLabel={category => `${category.alias ?? ""} ${category.name}`.trim()}
-              isOptionEqualToValue={(option, value) => option.id === value.id}
-              filterOptions={(options, { inputValue }) => filterCategories(options, inputValue)}
-              noOptionsText="No categories"
-              renderInput={params => <TextField
-                {...params}
-                label="Category"
-                placeholder="Search a category"
-                slotProps={{
-                  input: {
-                    ...params.InputProps,
-                    startAdornment: <>
-                      <InputAdornment sx={{ mr: 1 }}>
-                        <CategoryTwoTone />
-                      </InputAdornment>
-                      {params.InputProps.startAdornment}
-                    </>
-                  },
-                }}
+            {/* A debt has no category: converting does not keep it. */}
+            {!debtMode && <Autocomplete
+                fullWidth
+                autoHighlight
+                sx={{ mb: "1rem" }}
+                options={activeCategories(state.categories, state.expense?.category_id)}
+                value={activeCategories(state.categories, state.expense?.category_id).find(category => category.id === state.expense?.category_id) ?? null}
+                onChange={(_, category) => selectCategory(category ? category.id : 0)}
+                getOptionLabel={category => `${category.alias ?? ""} ${category.name}`.trim()}
+                isOptionEqualToValue={(option, value) => option.id === value.id}
+                filterOptions={(options, { inputValue }) => filterCategories(options, inputValue)}
+                noOptionsText="No categories"
+                renderInput={params => <TextField
+                  {...params}
+                  label="Category"
+                  placeholder="Search a category"
+                  slotProps={{
+                    input: {
+                      ...params.InputProps,
+                      startAdornment: <>
+                        <InputAdornment sx={{ mr: 1 }}>
+                          <CategoryTwoTone />
+                        </InputAdornment>
+                        {params.InputProps.startAdornment}
+                      </>
+                    },
+                  }}
+                />}
               />}
-            />
             {payable.length > 0 && <FormControl fullWidth sx={{ mb: "1rem" }}>
               <InputLabel id="select-debt">Pays debt</InputLabel>
               <Select
