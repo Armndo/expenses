@@ -1,3 +1,18 @@
+## 0.13.0 (2026-12-14)
+
+### Feat
+
+- **debts**: show the debts in the table and create, convert and pay them
+- **debts**: load the debts of the month and all of them
+
+### Fix
+
+- **debts**: hide the category when converting an expense into a debt
+
+### Refactor
+
+- **groups**: keep the groups of the table in one list
+
 ## 0.12.0 (2026-11-16)
 
 ### Feat
