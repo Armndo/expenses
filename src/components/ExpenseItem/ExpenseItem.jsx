@@ -174,9 +174,12 @@ function ShownItem({ categories, setState, item, source, target = "expenses", cl
  */
 function DebtCells({ debt, setState, className, simple, openDebtModal, payDebt }) {
   const navigate = useNavigate()
+  // With something paid it stays: its payments are unlinked or deleted first. Every payment counts, also one billed later.
+  const paid = (debt.total_paid ?? debt.paid) > 0
+  const settled = (debt.total_pending ?? debt.pending) < 0.005
 
   function destroy() {
-    if (!confirm("Delete this debt? Its payments stay as ordinary expenses.")) {
+    if (!confirm("Delete this debt?")) {
       return
     }
 
@@ -208,8 +211,13 @@ function DebtCells({ debt, setState, className, simple, openDebtModal, payDebt }
       {!simple && <TableCell className={className}>
         <ButtonGroup size="small">
           <Button variant="contained" color="warning" onClick={() => openDebtModal(debt)}>✎</Button>
-          <Button variant="contained" color="error" onClick={destroy}>⌫</Button>
-          <Button variant="contained" sx={{ bgcolor: CHIP_COLORS.peopleDebts, color: "rgba(0, 0, 0, 0.87)", fontWeight: "bold", "&:hover": { bgcolor: "#ffa726" } }} title="Pay" aria-label="Pay" disabled={debt.pending < 0.005} onClick={() => payDebt(debt)}>$</Button>
+          {/* A disabled button takes no hover, so its tooltip goes on what wraps it. */}
+          {paid
+            ? <Tooltip title="Paid debt"><span><Button variant="contained" color="error" disabled>⌫</Button></span></Tooltip>
+            : <Button variant="contained" color="error" onClick={destroy}>⌫</Button>}
+          {settled
+            ? <Tooltip title="Debt paid in full"><span><Button variant="contained" sx={{ bgcolor: CHIP_COLORS.peopleDebts, color: "rgba(0, 0, 0, 0.87)", fontWeight: "bold", "&:hover": { bgcolor: "#ffa726" } }} title="Pay" aria-label="Pay" disabled={settled} onClick={() => payDebt(debt)}>$</Button></span></Tooltip>
+            : <Button variant="contained" sx={{ bgcolor: CHIP_COLORS.peopleDebts, color: "rgba(0, 0, 0, 0.87)", fontWeight: "bold", "&:hover": { bgcolor: "#ffa726" } }} title="Pay" aria-label="Pay" disabled={settled} onClick={() => payDebt(debt)}>$</Button>}
         </ButtonGroup>
       </TableCell>}
     </>
@@ -218,7 +226,11 @@ function DebtCells({ debt, setState, className, simple, openDebtModal, payDebt }
 
 /** `Collect`, for a record that is owed to the user, in its column. Disabled once nothing is left. */
 function CollectButton({ record, openCollectModal }) {
-  return <Button variant="contained" sx={{ bgcolor: CHIP_COLORS.lent, color: "rgba(0, 0, 0, 0.87)", fontWeight: "bold", "&:hover": { bgcolor: "#86c6dd" } }} title="Collect" aria-label="Collect" disabled={record.total_pending < 0.005} onClick={() => openCollectModal(collectRecord(record))}>$</Button>
+  const button = <Button variant="contained" sx={{ bgcolor: CHIP_COLORS.lent, color: "rgba(0, 0, 0, 0.87)", fontWeight: "bold", "&:hover": { bgcolor: "#86c6dd" } }} title="Collect" aria-label="Collect" disabled={record.total_pending < 0.005} onClick={() => openCollectModal(collectRecord(record))}>$</Button>
+  const paid = record.total_pending < 0.005 && record.forgiven == null
+
+  // A disabled button takes no hover, so the tooltip goes on what wraps it.
+  return paid ? <Tooltip title="Loan paid in full"><span>{button}</span></Tooltip> : button
 }
 
 /**
@@ -227,7 +239,7 @@ function CollectButton({ record, openCollectModal }) {
  */
 function LentCells({ record, setState, className, simple, openLentModal, openCollectModal }) {
   const navigate = useNavigate()
-  const blocked = record.expense_id ? "A part of an expense: remove it in the expense" : record.total_paid > 0 ? "Collected loan" : null
+  const blocked = record.expense_id ? "Shared expense" : record.total_paid > 0 ? "Collected loan" : null
 
   function destroy() {
     if (!confirm("Delete this loan?")) {
@@ -354,8 +366,11 @@ export function ExpenseItem({ index, blocks, debts = [], state, setState, openMo
           debt={debts[index]}
           setState={setState}
           simple={state.simple}
-          // No fill of its own (the header says it is the debts); the orange is the one of the payments, in the sources.
-          className={state.highlight?.type === "debt" && state.highlight?.id === debts[index].id ? "highlight" : undefined}
+          // No fill while something is owed (the header says it is the debts); a paid one takes the mustard of the payments.
+          className={[
+            debts[index].pending < 0.005 && "debt",
+            state.highlight?.type === "debt" && state.highlight?.id === debts[index].id && "highlight",
+          ].filter(Boolean).join(" ") || undefined}
           openDebtModal={openDebtModal}
           payDebt={payDebt}
         />
@@ -366,8 +381,11 @@ export function ExpenseItem({ index, blocks, debts = [], state, setState, openMo
           record={lent[index]}
           setState={setState}
           simple={state.simple}
-          // No fill of its own, like the debts: the colour is that of the loans and collections in the sources.
-          className={state.highlight?.type === "lent" && state.highlight?.id === lent[index].id ? "highlight" : undefined}
+          // No fill while something is owed, like the debts; a paid one takes the colour of what was collected. A forgiven one was not paid.
+          className={[
+            lent[index].pending < 0.005 && lent[index].forgiven == null && "collected",
+            state.highlight?.type === "lent" && state.highlight?.id === lent[index].id && "highlight",
+          ].filter(Boolean).join(" ") || undefined}
           openLentModal={openLentModal}
           openCollectModal={openCollectModal}
         />
