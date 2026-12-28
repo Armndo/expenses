@@ -1,7 +1,8 @@
 import { api_url } from "@/env"
+import { selectHint } from "@/components/selectHint"
 import { AttachMoneyTwoTone } from "@mui/icons-material"
 import { isCard, kindLabel, numberFormat, SPLIT_COLORS } from "@/utils/functions"
-import { Box, Button, Card, CardActions, CardContent, CardHeader, Chip, InputAdornment, MenuItem, Select, TextField, Tooltip, Typography } from "@mui/material"
+import { Box, Button, Card, CardActions, CardContent, CardHeader, Chip, FormControl, InputAdornment, InputLabel, MenuItem, Select, TextField, Tooltip, Typography } from "@mui/material"
 import axios from "axios"
 import { useEffect, useState } from "react"
 import { useNavigate } from "react-router-dom"
@@ -78,7 +79,7 @@ export function ManageModal({ state, setState, reload }) {
   }
 
   /** Sends a request, reloads the data on success and handles the expired session like the rest of the app. */
-  function send(request) {
+  function send(request, refused = "The change could not be saved. Check the name is not repeated and the values are valid.") {
     setSaving(true)
 
     request
@@ -93,7 +94,7 @@ export function ManageModal({ state, setState, reload }) {
         return
       }
 
-      alert("The change could not be saved. Check the name is not repeated and the values are valid.")
+      alert(refused)
     })
     .finally(() => setSaving(false))
   }
@@ -156,7 +157,9 @@ export function ManageModal({ state, setState, reload }) {
       return
     }
 
-    send(axios.put(`${api_url}/sources/${form.id}`, body, config()))
+    send(axios.put(`${api_url}/sources/${form.id}`, body, config()), "currency" in body
+      ? `The change could not be saved. The currency of ${original.name} cannot change if it has loans, collections or shared expenses, which are in pesos.`
+      : undefined)
   }
 
   function toggleSource(source) {
@@ -442,10 +445,12 @@ export function ManageModal({ state, setState, reload }) {
       {others.length > 0 && <>
         <Typography variant="body2" color="text.secondary" sx={{ mb: ".5rem" }}>Repeated? Merge it into another person, who keeps the debts, loans and payments.</Typography>
         <Box sx={{ display: "flex", gap: ".5rem" }}>
-          <Select size="small" displayEmpty sx={{ flex: 1 }} value={form.into} onChange={e => setForm(prev => ({ ...prev, into: e.target.value }))}>
-            <MenuItem value="">Choose a person</MenuItem>
-            {others.map(person => <MenuItem key={person.id} value={person.id}>{person.name}</MenuItem>)}
-          </Select>
+          <FormControl size="small" sx={{ flex: 1 }}>
+            <InputLabel id="select-merge" shrink>Merge into</InputLabel>
+            <Select labelId="select-merge" label="Merge into" value={form.into} {...selectHint(form.into, "Choose a person")} onChange={e => setForm(prev => ({ ...prev, into: e.target.value }))}>
+              {others.map(person => <MenuItem key={person.id} value={person.id}>{person.name}</MenuItem>)}
+            </Select>
+          </FormControl>
           <Button variant="outlined" color="warning" onClick={mergePerson} disabled={saving || form.into === ""}>Merge</Button>
         </Box>
       </>}
@@ -504,7 +509,7 @@ export function ManageModal({ state, setState, reload }) {
         placeholder="Name of the category"
         value={form.name}
         onChange={e => setForm(prev => ({ ...prev, name: e.target.value }))}
-        slotProps={{ inputLabel: { shrink: true }, inputLabel: { shrink: true }, htmlInput: { maxLength: NAME_MAX } }}
+        slotProps={{ inputLabel: { shrink: true }, htmlInput: { maxLength: NAME_MAX } }}
       />
       <TextField
         sx={{ width: "100%", mb: "1rem" }}

@@ -163,3 +163,9 @@ describe("periodText", () => {
     expect(periodText(null, null, months)).toBeNull()
   })
 })
+
+describe("a collection with an excess", () => {
+  it("adds the whole deposit to the balance and pays a card only with what is applied", () => {
+    expect(recordEffect({ kind: "transfer", amount: 500, moved: 100, period: "2026-12" }, "2026-12")).toEqual({ balance: 500, previous: 0, moved: 100 })
+  })
+})

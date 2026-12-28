@@ -2,7 +2,7 @@ import { api_url } from "@/env"
 import { selectHint } from "@/components/selectHint"
 import { RecordPreview } from "@/components/RecordPreview/RecordPreview"
 import { SharesFields } from "@/components/SharesFields/SharesFields"
-import { EVERY_OPTIONS, activeCategories, activeSources, billingOf, canConvert, canCut, canShare, sharesError, sharesPayload, convertPayload, debtOptionLabel, debtsAvailable, expenseError, expensePayload, filterCategories, formatDate, payableDebts, rememberPeriod, scopeOf, scopeQuery, sourceOptionLabel, startOf } from "@/utils/functions"
+import { EVERY_OPTIONS, activeCategories, activeSources, billingOf, canConvert, canCut, canShare, collectedBefore, debtPeople, sharesError, sharesPayload, convertPayload, debtOptionLabel, debtsAvailable, expenseError, expensePayload, filterCategories, formatDate, payableDebts, rememberPeriod, scopeOf, scopeQuery, sourceOptionLabel, startOf } from "@/utils/functions"
 import { AttachMoneyTwoTone, CalendarMonthTwoTone, CategoryTwoTone, CreditCardTwoTone, EventRepeatTwoTone, HandshakeTwoTone, PersonTwoTone, RepeatTwoTone, TextSnippetTwoTone } from "@mui/icons-material"
 import { Autocomplete, Button, Card, CardActions, CardContent, CardHeader, Checkbox, FormControl, FormControlLabel, FormGroup, Box, InputAdornment, InputLabel, MenuItem, Radio, RadioGroup, Select, TextField, ToggleButton, ToggleButtonGroup, Typography } from "@mui/material"
 import axios from "axios"
@@ -48,6 +48,12 @@ export function ExpensesModal({ state, setState }) {
   /** What is wrong with the whole form. */
   function formError() {
     const { allowed, records } = sharing()
+    const moved = state.expense.id && state.expense.date !== state.expenseOriginal?.date
+    const collected = moved ? collectedBefore(records, state.expense.date) : null
+
+    if (collected) {
+      return `A part of this expense was collected on ${formatDate(collected)}: its date cannot be after that.`
+    }
 
     return expenseError(state.expense) ?? (allowed ? sharesError(state.expense, records) : null)
   }
@@ -63,7 +69,7 @@ export function ExpensesModal({ state, setState }) {
     return expense
   }
 
-  /** The API refuses to lose what was collected of a part, which the form does not always know. */
+  /** The API keeps what was collected of a part covered and dated before its collection, which the form does not always know. */
   function failed(err) {
     setState(prev => ({ ...prev, loading: false }))
 
@@ -73,7 +79,9 @@ export function ExpensesModal({ state, setState }) {
       return
     }
 
-    alert("It could not be saved. If something was collected of a part, that part cannot be removed or lowered.")
+    alert(sharing().had
+      ? "It could not be saved. If something was collected of a part, that part cannot be removed or lowered, and the date of the expense cannot be after the collection."
+      : "It could not be saved. Check the values and try again.")
   }
 
   function store() {
@@ -170,7 +178,10 @@ export function ExpensesModal({ state, setState }) {
       if (err?.status === 401) {
         localStorage.removeItem("token")
         navigate("/login")
+        return
       }
+
+      alert("It could not be converted into a debt. An expense with parts of others, instalments or a repetition, or one that pays a debt, cannot be converted.")
     })
   }
 
@@ -237,7 +248,7 @@ export function ExpensesModal({ state, setState }) {
   const following = scopeOf(state.expense ?? {}) === "following"
   // Becoming a debt: only an expense that is saved and plain, in pesos and that does not pay a debt (`canConvert`), and with an API that has debts.
   const debtMode = billing === "debt"
-  const convertible = debtsAvailable(state.allDebts) && canConvert(state.expenseOriginal, state.sources?.find(source => source.id === state.expenseOriginal?.source_id))
+  const convertible = debtsAvailable(state.allDebts) && !(state.expense?.shares?.length > 0) && canConvert(state.expenseOriginal, state.sources?.find(source => source.id === state.expenseOriginal?.source_id))
   // The debts a plain expense can pay.
   const payable = debtsAvailable(state.allDebts) && billing === "one" ? payableDebts(state.allDebts, state.expense?.debt_id ?? null) : []
 
@@ -269,7 +280,7 @@ export function ExpensesModal({ state, setState }) {
               forcePopupIcon
               fullWidth
               sx={{ mb: "1rem" }}
-              options={[...new Set((state.allDebts ?? []).map(debt => debt.person))]}
+              options={debtPeople(state.people, state.allDebts)}
               inputValue={state.expense?.person ?? ""}
               onInputChange={(_, value) => editExpense("expense", "person", value)}
               renderInput={params => <TextField

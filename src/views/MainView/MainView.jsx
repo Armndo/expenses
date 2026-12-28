@@ -2,7 +2,7 @@ import { api_url, env_name } from "@/env"
 import axios from "axios"
 import { useEffect, useState } from "react"
 import { useNavigate } from "react-router-dom"
-import { CHIP_COLORS, DEFAULT_SORT, EVERY_OPTIONS, billingOf, chargesIn, debtsAvailable, emptyFilters, paymentFor, withDebtPayments, SORT_OPTIONS, activeSources, defaultTransferFrom, incomeSources, numberFormat, rateFormat, sortSources, splitDebts, splitLent, standardDate, withLent, withRecurring } from "@/utils/functions"
+import { suggestedAmount, CHIP_COLORS, DEFAULT_SORT, EVERY_OPTIONS, billingOf, chargesIn, debtsAvailable, emptyFilters, paymentFor, withDebtPayments, SORT_OPTIONS, activeSources, defaultTransferFrom, incomeSources, numberFormat, rateFormat, sortSources, splitDebts, splitLent, standardDate, withLent, withRecurring } from "@/utils/functions"
 import { CollectModal, DebtModal, LentModal, OverviewModal, ExpensesModal, ExpensesTable, IncomesModal, ManageModal, MonthPicker, RatesModal, SearchModal, TransfersModal, ViewBar } from "@/components"
 import { TYPE_COLORS } from "@/components/ViewBar/TypeChips"
 import "./MainView.css"
@@ -318,11 +318,14 @@ export function MainView({ }) {
     const accounts = incomeSources(state.sources, null).filter(source => (source.currency ?? "MXN") === "MXN")
     const defaultSource = accounts.some(source => source.id === state.lastIncomeSource) ? state.lastIncomeSource : (accounts[0]?.id ?? null)
 
+    const draft = { date: standardDate(), source_id: defaultSource, description: null, ...collection }
+
     setState(prev => ({
       ...prev,
       collectModal: true,
       collectionOriginal: collection.id ? collection : null,
-      collection: { date: standardDate(), source_id: defaultSource, description: null, ...collection },
+      // A new one suggests only what is owed by its date.
+      collection: collection.id ? draft : { ...draft, amount: suggestedAmount(prev.lent, draft) },
     }))
   }
 

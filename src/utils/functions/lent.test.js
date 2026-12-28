@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { hiddenTypes, paymentFor } from "./debts"
 import { lastMonthOwed } from "./lastMonthPaid"
-import { collectionPreview, canShare, collectPerson, collectRecord, collectionPayload, equalShare, lentError, lentPayload, lentTotals, ownShare, pendingByPerson, sharesError, sharesPayload, sharesSummary, splitLent, withLent } from "./lent"
+import { collectionPreview, collectedBefore, suggestedAmount, whose, canShare, collectPerson, collectRecord, collectionPayload, equalShare, lentError, lentPayload, lentTotals, ownShare, pendingByPerson, sharesError, sharesPayload, sharesSummary, splitLent, withLent } from "./lent"
 import { evolutionCharts, overviewBars, overviewSources } from "./overview"
 import { expensePayload } from "./recurring"
 
@@ -132,23 +132,78 @@ describe("what else the money of the loans reaches", () => {
 
 describe("collectionPreview", () => {
   const records = [
-    { id: 1, person_id: 7, total_pending: 300, payments: [{ collection_id: 9, amount: 100 }] },
-    { id: 2, person_id: 7, total_pending: 850, payments: [] },
-    { id: 3, person_id: 8, total_pending: 50, payments: [] },
+    { id: 1, person_id: 7, date: "2026-11-05", total_pending: 300, payments: [{ collection_id: 9, amount: 100 }] },
+    { id: 2, person_id: 7, date: "2026-12-10", total_pending: 850, payments: [] },
+    { id: 3, person_id: 8, date: "2026-11-01", total_pending: 50, payments: [] },
   ]
 
   it("says what a person owes before and after", () => {
-    expect(collectionPreview(records, { person_id: 7, person: "Ana", amount: "150" })).toEqual({ person: "Ana", before: 1150, after: 1000, over: 0 })
-    expect(collectionPreview(records, { debt_id: 1, person_id: 7, person: "Ana", amount: 500 })).toMatchObject({ before: 300, after: 0, over: 200 })
-    expect(collectionPreview(records, { person_id: 7, person: "Ana", amount: "" })).toMatchObject({ before: 1150, after: 1150 })
+    expect(collectionPreview(records, { person_id: 7, person: "Ana", date: "2026-12-28", amount: "150" })).toEqual({ person: "Ana", before: 1150, after: 1000, over: 0, mayBeOver: false, partial: false, nothing: false })
+    expect(collectionPreview(records, { debt_id: 1, person_id: 7, person: "Ana", date: "2026-12-28", amount: 500 })).toMatchObject({ before: 300, after: 0, over: 200 })
+    expect(collectionPreview(records, { person_id: 7, person: "Ana", date: "2026-12-28", amount: "" })).toMatchObject({ before: 1150, after: 1150 })
   })
 
   it("takes back what an edited collection had paid", () => {
-    expect(collectionPreview(records, { id: 9, debt_id: 1, person_id: 7, person: "Ana", amount: 60 })).toMatchObject({ before: 400, after: 340 })
+    expect(collectionPreview(records, { id: 9, debt_id: 1, person_id: 7, person: "Ana", date: "2026-12-28", amount: 60 })).toMatchObject({ before: 400, after: 340 })
   })
 
   it("is nothing without records of whom it is from", () => {
     expect(collectionPreview(null, { person_id: 7, amount: 1 })).toBeNull()
     expect(collectionPreview(records, { person_id: 99, amount: 1 })).toBeNull()
+  })
+})
+
+describe("a collection only pays what is dated up to it", () => {
+  const records = [
+    { id: 1, person_id: 7, date: "2026-11-05", total_pending: 100, payments: [] },
+    { id: 2, person_id: 7, date: "2026-12-10", total_pending: 200, payments: [], next_part: { amount: 50 } },
+  ]
+  const collection = { person_id: 7, person: "Ana", date: "2026-11-30", amount: 300 }
+
+  it("leaves out what is dated later", () => {
+    expect(collectionPreview(records, collection, { shown: "2026-12" })).toMatchObject({ before: 100, after: 0, over: 200, partial: false })
+    expect(suggestedAmount(records, collection)).toBe(100)
+  })
+
+  it("says when nothing was owed by then", () => {
+    expect(collectionPreview(records, { ...collection, date: "2026-11-01" })).toMatchObject({ before: 0, nothing: true })
+    expect(suggestedAmount(records, { ...collection, date: "2026-11-01" })).toBeNull()
+  })
+
+  it("tells no excess when the date is past the month on screen", () => {
+    expect(collectionPreview(records.slice(0, 1), { ...collection, date: "2026-12-28" }, { shown: "2026-11" })).toMatchObject({ before: 100, over: 0, mayBeOver: true, partial: true, nothing: false })
+  })
+
+  it("keeps the excess of an edit that changes neither the amount nor the date", () => {
+    const paid = [{ id: 1, person_id: 7, date: "2026-11-05", total_pending: 0, payments: [{ collection_id: 9, amount: 100 }] }, { id: 4, person_id: 7, date: "2026-11-06", total_pending: 80, payments: [] }]
+    const original = { id: 9, date: "2026-11-30", amount: 130, excess: 30 }
+
+    expect(collectionPreview(paid, { ...collection, ...original }, { original })).toMatchObject({ before: 180, after: 80, over: 30 })
+  })
+
+  it("suggests the next part of one record", () => {
+    expect(suggestedAmount(records, { debt_id: 2, date: "2026-12-28" })).toBe(50)
+  })
+
+  it("finds the collection a date cannot be moved past", () => {
+    const paid = [{ payments: [{ date: "2026-12-01" }, { date: "2026-11-20" }] }]
+
+    expect(collectedBefore(paid, "2026-12-15")).toBe("2026-11-20")
+    expect(collectedBefore(paid, "2026-11-20")).toBeNull()
+  })
+
+  it("keeps the person and the date of a loan with collections", () => {
+    const original = { id: 1, person: "Ana", date: "2026-11-05" }
+    const loan = { ...original, amount: 100, total_paid: 40 }
+
+    expect(lentError({ ...loan, person: "Beto" }, original)).toContain("stays with Ana")
+    expect(lentError({ ...loan, date: "2026-12-05" }, original, [{ id: 1, payments: [{ date: "2026-11-20" }] }])).toContain("cannot be after")
+    expect(lentError(loan, original)).toBeNull()
+  })
+
+  it("names the person unless the description already does, as a word", () => {
+    expect(whose({ person: "Al", description: "Alcohol" })).toBe("Al · Alcohol")
+    expect(whose({ person: "Larry", description: "PAGO Larry 1/3" })).toBe("PAGO Larry 1/3")
+    expect(whose({ person: "Ana", description: null })).toBe("Ana")
   })
 })

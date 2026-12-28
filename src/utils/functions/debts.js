@@ -79,12 +79,17 @@ export function debtPayload(debt) {
   }
 }
 
+/** The names to suggest for a debt, to write the same one the same way: everyone in `people`, or those of the debts with an older API. */
+export function debtPeople(people, debts) {
+  return people?.length > 0 ? people.map(person => person.name) : [...new Set((debts ?? []).map(debt => debt.person))]
+}
+
 /**
  * Whether an expense can be converted into a debt (from what it was before editing, not from the form): a plain one that is not a
- * refund, does not pay a debt already and is in pesos (a debt is in pesos). The API refuses the rest.
+ * refund, has no parts of others, does not pay a debt already and is in pesos (a debt is in pesos). The API refuses the rest.
  */
 export function canConvert(original, source) {
-  return !!original?.id && +original.amount > 0 && !original.debt_id
+  return !!original?.id && +original.amount > 0 && !original.debt_id && !(original.shares?.length > 0)
     && (original.instalments === null || original.instalments === undefined)
     && (original.recurs_every === null || original.recurs_every === undefined)
     && (source?.currency ?? "MXN") === "MXN"

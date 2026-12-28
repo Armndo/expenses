@@ -1,4 +1,5 @@
 import { filterRecords } from "./filters"
+import { formatDate } from "./formatDate"
 import { numberFormat } from "./numberFormat"
 import { sortItems } from "./sorting"
 
@@ -83,9 +84,15 @@ export function partsError(parts) {
   return Number.isInteger(+parts) && +parts >= 1 && +parts <= 600 ? null : "Parts must be a whole number from 1 to 600."
 }
 
-export function lentError(loan) {
+export function lentError(loan, original = null, records = []) {
   if (!`${loan.person ?? ""}`.trim()) {
     return "Write who owes you."
+  }
+
+  const record = (records ?? []).find(candidate => candidate.id === loan.id)
+
+  if (loan.id && original && (loan.total_paid > 0 || record?.payments?.length > 0) && loan.person.trim().toLowerCase() !== original.person.toLowerCase()) {
+    return `Something was collected of this loan, so it stays with ${original.person}: delete the collection first.`
   }
 
   if (!positive(loan.amount)) {
@@ -98,6 +105,12 @@ export function lentError(loan) {
 
   if (!DATE.test(loan.date ?? "")) {
     return "Choose a date."
+  }
+
+  const collected = loan.id && day(loan.date) !== day(original?.date) ? collectedBefore(record ? [record] : [], loan.date) : null
+
+  if (collected) {
+    return `You collected of this loan on ${formatDate(collected)}: its date cannot be after that.`
   }
 
   return partsError(loan.parts)
@@ -148,23 +161,84 @@ export function collectionPayload(collection) {
   return { ...body, ...(collection.debt_id ? { debt_id: collection.debt_id } : { person_id: collection.person_id }) }
 }
 
+const day = value => `${value ?? ""}`.slice(0, 10)
+
+const concernedBy = (records, collection) => (records ?? []).filter(record => collection.debt_id ? record.id === collection.debt_id : record.person_id === collection.person_id)
+
+/** What an edited collection had paid of a record: it is open again, since the collection is applied anew. */
+const takenBy = (record, collection) => collection.id
+  ? (record.payments ?? []).filter(payment => payment.collection_id === collection.id).reduce((total, payment) => total + payment.amount, 0)
+  : 0
+
+/** What a collection can pay: a collection only pays what is dated up to its date. */
+function owedBy(records, collection) {
+  return cents(concernedBy(records, collection)
+    .filter(record => day(record.date) <= day(collection.date))
+    .reduce((total, record) => total + (record.total_pending ?? 0) + takenBy(record, collection), 0))
+}
+
 /**
- * What a person, or one record (`debt_id`), still owes before and after the collection of the form, and what it has `over` that (saved as
- * an income). An edited collection takes back what it had paid, since it is applied again. `null` when none of `records` is concerned.
+ * What a person, or one record (`debt_id`), owes of what is dated up to the collection of the form, before and after it, and what it has
+ * `over` that (saved as an income). `null` when `records` has nothing of whom it is from.
+ *
+ * `records` are those of the month on screen (`shown`), so with a later date there may be more that is not known: then it is `partial`,
+ * and no excess is told (`mayBeOver`). An edit that keeps the amount and the date (`original`) is not applied again by the API, so it
+ * keeps what it had over. `nothing` is when the API would refuse it: nothing was owed by that date.
  */
-export function collectionPreview(records, collection) {
-  const concerned = (records ?? []).filter(record => collection.debt_id ? record.id === collection.debt_id : record.person_id === collection.person_id)
+export function collectionPreview(records, collection, { shown = null, original = null } = {}) {
+  const concerned = concernedBy(records, collection)
 
   if (concerned.length === 0) {
     return null
   }
 
-  const taken = record => collection.id ? (record.payments ?? []).filter(payment => payment.collection_id === collection.id).reduce((a, b) => a + b.amount, 0) : 0
-  const before = cents(concerned.reduce((total, record) => total + (record.total_pending ?? 0) + taken(record), 0))
-
+  const before = owedBy(records, collection)
   const amount = positive(collection.amount) ? +collection.amount : 0
+  const unchanged = !!collection.id && !!original && +original.amount === amount && day(original.date) === day(collection.date)
+  // An edit needs every record it paid, to know what comes back.
+  const found = cents(concerned.reduce((total, record) => total + takenBy(record, collection), 0))
+  const missing = !!collection.id && !!original && found < cents(original.amount - (original.excess ?? 0)) - 0.001
+  const partial = !unchanged && (missing || (!!shown && day(collection.date).slice(0, 7) > shown))
+  const excess = cents(Math.max(0, amount - before))
+  const over = unchanged ? (original.excess ?? 0) : partial ? 0 : excess
 
-  return { person: collection.person, before, after: cents(Math.max(0, before - amount)), over: cents(Math.max(0, amount - before)) }
+  return {
+    person: collection.person,
+    before,
+    after: unchanged ? cents(Math.max(0, before - (amount - over))) : cents(Math.max(0, before - amount)),
+    over,
+    mayBeOver: over >= 0.005 || (partial && excess >= 0.005),
+    partial,
+    nothing: !unchanged && !partial && before < 0.005,
+  }
+}
+
+/** The amount a new collection starts with: the next part of a record, or all that is owed by its date; `null` when nothing is. */
+export function suggestedAmount(records, collection) {
+  const owed = owedBy(records, collection)
+
+  if (owed < 0.005) {
+    return null
+  }
+
+  const part = collection.debt_id ? concernedBy(records, collection)[0]?.next_part : null
+
+  return part ? Math.min(part.amount, owed) : owed
+}
+
+/** The date of the first collection of `records` that is before `date`: what they were lent or shared cannot be moved past it. */
+export function collectedBefore(records, date) {
+  const dates = (records ?? []).flatMap(record => record.payments ?? []).map(payment => day(payment.date)).filter(paid => paid < day(date))
+
+  return dates.length > 0 ? dates.sort()[0] : null
+}
+
+/** Who a loan or a collection is with, and its description; a description that already names them (`PAGO Larry`) is enough. */
+export function whose({ person, description }) {
+  const name = person.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+  const named = description && new RegExp(`(?<![\\p{L}\\p{N}])${name}(?![\\p{L}\\p{N}])`, "iu").test(description)
+
+  return named ? description : [person, description].filter(Boolean).join(" · ")
 }
 
 /** The form to collect one record: what its next part suggests, or all that is left of it. */

@@ -58,13 +58,14 @@ export function chargesIn(period, last, month, every = null) {
  * `lastMonthOwed`). `amount` is signed (an expense is negative, an income positive, a transfer negative where it leaves and positive
  * where it arrives).
  *
+ * - A collection is like a transfer, but only what it applies (`moved`) pays a card: what is over is an income.
  * - A transfer counts by the calendar month of its date (`period` is that month): in the month on screen it moves the balance and
  *   the month's payments, in an earlier one the balance and the previous balance, and a later one changes nothing.
  * - An expense or an income counts per billing period: `period` and `last` come from `GET /period`, an instalment adds its
  *   `amount` (the monthly share) for each period up to the month on screen, and a recurring expense (`every` months) its amount for each
  *   of its charges up to it.
  */
-export function recordEffect({ kind, amount, period, last, every = null }, shown) {
+export function recordEffect({ kind, amount, moved = amount, period, last, every = null }, shown) {
   if (!period || !Number.isFinite(amount) || amount === 0) {
     return NO_EFFECT
   }
@@ -77,7 +78,7 @@ export function recordEffect({ kind, amount, period, last, every = null }, shown
       return NO_EFFECT
     }
 
-    return { balance: amount, previous: month < now ? amount : 0, moved: month === now ? amount : 0 }
+    return { balance: amount, previous: month < now ? amount : 0, moved: month === now ? moved : 0 }
   }
 
   return {

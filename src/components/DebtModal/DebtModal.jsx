@@ -1,6 +1,6 @@
 /* eslint-disable react/prop-types -- the project has no PropTypes; `state` is the one big object of MainView */
 import { api_url } from "@/env"
-import { debtError, debtPayload, rememberPeriod } from "@/utils/functions"
+import { debtError, debtPayload, debtPeople, rememberPeriod } from "@/utils/functions"
 import { AttachMoneyTwoTone, CalendarMonthTwoTone, EventRepeatTwoTone, PersonTwoTone, TextSnippetTwoTone } from "@mui/icons-material"
 import { Autocomplete, Button, Card, CardActions, CardContent, CardHeader, InputAdornment, TextField } from "@mui/material"
 import axios from "axios"
@@ -14,7 +14,7 @@ export function DebtModal({ state, setState }) {
   const navigate = useNavigate()
   const debt = state.debt
   // The people already in a debt, to write the same name the same way.
-  const people = state.people.length > 0 ? state.people.map(person => person.name) : [...new Set((state.allDebts ?? []).map(other => other.person))]
+  const people = debtPeople(state.people, state.allDebts)
 
   function edit(field, value) {
     setState(prev => ({ ...prev, debt: { ...prev.debt, [field]: value !== "" ? value : null } }))

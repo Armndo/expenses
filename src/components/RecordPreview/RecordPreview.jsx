@@ -179,15 +179,18 @@ export function RecordPreview({ state, kind }) {
     const oldMonth = `${original?.date ?? ""}`.slice(0, 7)
 
     if (to && /^\d{4}-\d{2}$/.test(month) && amount > 0) {
-      entries.push({ sourceId: to.id, kind: "transfer", amount, period: month })
+      const over = collectionPreview(state.lent, record, { shown, original })?.over ?? record.excess ?? 0
+
+      // The whole deposit reaches the source; only what is applied pays a card.
+      entries.push({ sourceId: to.id, kind: "transfer", amount, moved: amount - over, period: month })
 
       if (original) {
-        entries.push({ sourceId: original.source_id, kind: "transfer", amount: -original.amount, period: oldMonth })
+        entries.push({ sourceId: original.source_id, kind: "transfer", amount: -original.amount, moved: -(original.amount - (original.excess ?? 0)), period: oldMonth })
       }
 
       // What comes back is taken off what was spent, so the budget of its month gets it.
       // What is over and skips the budget does not.
-      const skipped = record.skip_budget ? collectionPreview(state.lent, record)?.over ?? record.excess ?? 0 : 0
+      const skipped = record.skip_budget ? over : 0
       const oldSkipped = original?.skip_budget ? original.excess ?? 0 : 0
       budget = previewBudget(state.summary, state.rates, "MXN", (month === shown ? amount - skipped : 0) - (original && oldMonth === shown ? original.amount - oldSkipped : 0), shown, shown)
 
@@ -199,27 +202,32 @@ export function RecordPreview({ state, kind }) {
     const source = find(record?.source_id)
     const delta = record?.source_id ? signed(record) : 0
 
-    ready = hasAmount && !!source && !!info && (!old || !!oldInfo)
+    // A loan that becomes `Already lent` has no source now, but the old one gets its money back.
+    const unsourced = kind === "loan" && !record?.source_id && !!old
+
+    ready = hasAmount && (unsourced || (!!source && !!info)) && (!old || !!oldInfo)
 
     if (ready) {
-      entries.push({ sourceId: source.id, kind: "periodic", amount: delta, period: info.period, last: info.last, every: everyOf(record) })
+      if (!unsourced) {
+        entries.push({ sourceId: source.id, kind: "periodic", amount: delta, period: info.period, last: info.last, every: everyOf(record) })
+      }
 
       if (old) {
         entries.push({ sourceId: old.source_id, kind: "periodic", amount: -signed(old), period: oldInfo.period, last: oldInfo.last, every: everyOf(old) })
       }
 
-      if (info.period > shown) {
+      if (info?.period > shown) {
         applies = info.period
       }
 
       // The budget of the month on screen: only what falls in it, and only when the source did not change.
-      if (!old || old.source_id === record.source_id) {
+      if (!old || unsourced || old.source_id === record.source_id) {
         // It weighs on the budget of the month on screen when it has a charge there (a recurring expense every N months, the rest in its period).
         const budgetOf = (value, skip, data, every) => (chargesIn(data.period, data.last, shown, every) && !skip ? value : 0)
-        const next = budgetOf(delta, kind === "income" && record.skip_budget, info, everyOf(record))
+        const next = unsourced ? 0 : budgetOf(delta, kind === "income" && record.skip_budget, info, everyOf(record))
         const previous = old ? budgetOf(signed(old), kind === "income" && old.skip_budget, oldInfo, everyOf(old)) : 0
 
-        budget = previewBudget(state.summary, state.rates, source.currency, next - previous, shown, shown)
+        budget = previewBudget(state.summary, state.rates, (source ?? find(old.source_id)).currency, next - previous, shown, shown)
       }
     }
   }

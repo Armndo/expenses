@@ -1,6 +1,6 @@
 import { api_url } from "@/env"
 import { SharedMark } from "@/components/SharedMark/SharedMark"
-import { CHIP_COLORS, TABLE_GROUPS, canCut, collectRecord, currencySymbol, deleteQuery, formatDate, monthlyShare, numberFormat, visibleSources } from "@/utils/functions"
+import { CHIP_COLORS, TABLE_GROUPS, canCut, collectRecord, currencySymbol, deleteQuery, formatDate, monthlyShare, numberFormat, visibleSources, whose } from "@/utils/functions"
 import { Button, ButtonGroup, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, Radio, RadioGroup, TableCell, TableRow, Tooltip, Typography } from "@mui/material"
 import axios from "axios"
 import { useState } from "react"
@@ -44,11 +44,6 @@ function categoryMark(item, categories) {
   }
 
   return <span style={{ whiteSpace: "nowrap" }}><SharedMark expense={item} />{category ? ` ${category}` : null}</span>
-}
-
-/** Who a loan or a collection is with, and its description; a description that already says who (`PAGO Larry`) is enough. */
-function whose({ person, description }) {
-  return description?.toLowerCase().includes(person.toLowerCase()) ? description : [person, description].filter(Boolean).join(" · ")
 }
 
 /** What the columns after the amount say of a record. */

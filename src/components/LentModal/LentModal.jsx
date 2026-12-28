@@ -35,13 +35,29 @@ export function LentModal({ state, setState }) {
     setState(prev => ({ ...prev, lentModal: false, loan: null }))
   }
 
-  function send(method, url, body, period = null) {
+  /** The month a loan is billed in (by the cutoff of its source; `Already lent` goes by its date), to show it after saving. */
+  function billedIn(body) {
+    const month = body.date.slice(0, 7)
+
+    if (!body.source_id) {
+      return Promise.resolve(month)
+    }
+
+    return axios.get(`${api_url}/period`, {
+      headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
+      params: { source_id: body.source_id, date: body.date, next: false },
+    })
+    .then(res => res.data.period)
+    .catch(() => month)
+  }
+
+  function send(method, url, body, { saved = null, refused = "It could not be saved." } = {}) {
     setState(prev => ({ ...prev, loading: true }))
 
     axios({ method, url: `${api_url}${url}`, data: body, headers: { Authorization: `Bearer ${localStorage.getItem("token")}` } })
-    .then(() => {
-      if (period) {
-        rememberPeriod(period)
+    .then(async () => {
+      if (saved) {
+        rememberPeriod(await billedIn(saved))
       }
 
       window.location.reload()
@@ -55,12 +71,12 @@ export function LentModal({ state, setState }) {
         return
       }
 
-      alert("It could not be saved.")
+      alert(refused)
     })
   }
 
   function save() {
-    const error = lentError(loan)
+    const error = lentError(loan, state.loanOriginal, state.lent)
 
     if (error) {
       alert(error)
@@ -69,7 +85,12 @@ export function LentModal({ state, setState }) {
 
     const body = lentPayload(loan)
 
-    send(loan.id ? "put" : "post", loan.id ? `/lent/${loan.id}` : "/lent", body, body.date.slice(0, 7))
+    send(loan.id ? "put" : "post", loan.id ? `/lent/${loan.id}` : "/lent", body, {
+      saved: body,
+      refused: loan.id
+        ? "It could not be saved. Once something is collected of a loan, its person cannot change, its date cannot be after the collection and its amount cannot be below what was collected."
+        : "It could not be saved. Check the person, the amount, the date and the source.",
+    })
   }
 
   function forgive() {
