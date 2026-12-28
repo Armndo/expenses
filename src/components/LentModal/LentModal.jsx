@@ -28,7 +28,14 @@ export function LentModal({ state, setState }) {
   const categories = activeCategories(state.categories, loan.category_id)
 
   function edit(field, value) {
-    setState(prev => ({ ...prev, loan: { ...prev.loan, [field]: value !== "" ? value : null } }))
+    // Its own last account, not the one of the expenses. `Already lent` is not one.
+    const remember = field === "source_id" && !!value
+
+    if (remember) {
+      localStorage.setItem("lastLentSource", value)
+    }
+
+    setState(prev => ({ ...prev, ...(remember ? { lastLentSource: value } : {}), loan: { ...prev.loan, [field]: value !== "" ? value : null } }))
   }
 
   function close() {

@@ -97,6 +97,7 @@ export function MainView({ }) {
     rateModal: false,
     rate: null,
     lastSource: +localStorage.getItem("lastSource"),
+    lastLentSource: +localStorage.getItem("lastLentSource"),
     lastIncomeSource: +localStorage.getItem("lastIncomeSource"),
     lastTransferFrom: +localStorage.getItem("lastTransferFrom"),
     categories: [],
@@ -291,7 +292,7 @@ export function MainView({ }) {
   /** A loan, new or one of the records owed to the user. A new one leaves the last account used, when it can. */
   function openLentModal(loan = {}) {
     const accounts = activeSources(state.sources, null).filter(source => (source.currency ?? "MXN") === "MXN")
-    const defaultSource = accounts.some(source => source.id === state.lastSource) ? state.lastSource : (accounts[0]?.id ?? null)
+    const defaultSource = accounts.some(source => source.id === state.lastLentSource) ? state.lastLentSource : (accounts[0]?.id ?? null)
 
     setState(prev => ({
       ...prev,
