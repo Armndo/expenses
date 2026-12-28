@@ -10,11 +10,18 @@ import { sortItems } from "./sorting"
  */
 
 /**
- * The list of debts in an answer of the API, or `fallback` when it is not there (an API without debts, or an answer that is not a list):
- * `[]` for the month, where nothing to show is an empty column, and `null` for all of them, where it means they are not available.
+ * The debts of `GET /data` as the web uses them: `debts` for the column of the month, with what is paid and left as of that month, and
+ * `allDebts` for the forms, where what is left counts every registered payment (`total_paid`, `total_pending`). `allDebts` is `null` with
+ * an API that does not send them, and everything about debts is hidden then.
  */
-export function debtsOf(data, fallback = []) {
-  return Array.isArray(data?.debts) ? data.debts : fallback
+export function splitDebts(data) {
+  const debts = Array.isArray(data?.debts) ? data.debts : null
+
+  if (!debts || debts.some(debt => debt.total_pending === undefined)) {
+    return { debts: debts ?? [], allDebts: null }
+  }
+
+  return { debts, allDebts: debts.map(debt => ({ ...debt, paid: debt.total_paid, pending: debt.total_pending })) }
 }
 
 /**

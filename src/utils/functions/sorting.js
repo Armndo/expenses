@@ -29,19 +29,31 @@ function text(value) {
  * direction, and equal rows keep the order they came in, so the default order is the one the API sends.
  */
 export function sortItems(items, sort, group, categoryNames = {}) {
+  return sortBy(items, sort, item => item, () => group, categoryNames)
+}
+
+/** The rows of several groups as one list (the table when it does not group by type): `entries` are `{ item, group }`. */
+export function sortEntries(entries, sort, categoryNames = {}) {
+  return sortBy(entries, sort, entry => entry.item, entry => entry.group, categoryNames)
+}
+
+function sortBy(list, sort, itemOf, groupOf, categoryNames) {
   const [key, direction] = (SORT_OPTIONS.some(option => option.value === sort) ? sort : DEFAULT_SORT).split("-")
   const sign = direction === "asc" ? 1 : -1
 
-  const value = item => {
+  const value = entry => {
+    const item = itemOf(entry)
+
     switch (key) {
-      case "date": return `${item.date ?? ""}`.slice(0, 10) || null
+      // A recurring expense is sorted by the charge of the month, which is what its row shows, not by the date of its rule.
+      case "date": return `${item.occurrence_date ?? item.date ?? ""}`.slice(0, 10) || null
       case "description": return text(item.description)
       case "category": return text(categoryNames[item.category_id])
-      default: return AMOUNTS[group](item)
+      default: return AMOUNTS[groupOf(entry)](item)
     }
   }
 
-  return items
+  return list
     .map((item, index) => ({ item, index, value: value(item) }))
     .sort((a, b) => {
       if (a.value === null || b.value === null) {

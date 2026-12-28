@@ -11,7 +11,7 @@ const FIELD = { height: 30, fontSize: ".8125rem" }
  * The bar above the table: a live search, the filters of the month in a panel and the order of the rows, with how many records and
  * sources are left. Everything works on what `GET /data` already sent (the totals of the month do not change).
  */
-export function ViewBar({ state, setState, changeSort }) {
+export function ViewBar({ state, setState, changeSort, changeGrouping }) {
   const [anchor, setAnchor] = useState(null)
   const filters = state.filters
   const bounds = useMemo(() => filterBounds(state.sources, state.rates), [state.sources, state.rates])
@@ -83,6 +83,7 @@ export function ViewBar({ state, setState, changeSort }) {
     >
       {SORT_OPTIONS.map(option => <MenuItem dense key={option.value} value={option.value}>{option.label}</MenuItem>)}
     </Select>
+    <Button size="small" color="info" variant={state.grouped ? "contained" : "outlined"} sx={{ height: 30 }} onClick={() => changeGrouping(!state.grouped)} disabled={state.editing}>{state.grouped ? "Ungroup" : "Group"}</Button>
     <Button size="small" variant="outlined" startIcon={<Search />} sx={{ height: 30 }} onClick={() => setState(prev => ({ ...prev, searchModal: true }))} disabled={state.editing}>
       Global
     </Button>

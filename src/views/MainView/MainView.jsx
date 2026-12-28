@@ -2,7 +2,7 @@ import { api_url, env_name } from "@/env"
 import axios from "axios"
 import { useEffect, useState } from "react"
 import { useNavigate } from "react-router-dom"
-import { CHIP_COLORS, DEFAULT_SORT, EVERY_OPTIONS, billingOf, chargesIn, debtsAvailable, debtsOf, emptyFilters, paymentFor, withDebtPayments, SORT_OPTIONS, activeSources, defaultTransferFrom, incomeSources, numberFormat, rateFormat, sortSources, standardDate, withRecurring } from "@/utils/functions"
+import { CHIP_COLORS, DEFAULT_SORT, EVERY_OPTIONS, billingOf, chargesIn, debtsAvailable, emptyFilters, paymentFor, withDebtPayments, SORT_OPTIONS, activeSources, defaultTransferFrom, incomeSources, numberFormat, rateFormat, sortSources, splitDebts, standardDate, withRecurring } from "@/utils/functions"
 import { DebtModal, OverviewModal, ExpensesModal, ExpensesTable, IncomesModal, ManageModal, MonthPicker, RatesModal, SearchModal, SettingsModal, TransfersModal, ViewBar } from "@/components"
 import { TYPE_COLORS } from "@/components/ViewBar/TypeChips"
 import "./MainView.css"
@@ -80,6 +80,8 @@ export function MainView({ }) {
     // What the API sent, in its order: `sources` is this with the rows of each group sorted by `sort`.
     rawSources: [],
     sort: SORT_OPTIONS.some(option => option.value === localStorage.getItem("sort")) ? localStorage.getItem("sort") : DEFAULT_SORT,
+    // Whether the rows go by type of record or all in one list.
+    grouped: localStorage.getItem("groupByType") !== "false",
     // The search and the filters of the month on screen (`@/utils/functions/filters.js`); they are cleared when the month changes.
     filters: emptyFilters(),
     filtersMonth: null,
@@ -98,7 +100,7 @@ export function MainView({ }) {
     lastTransferFrom: +localStorage.getItem("lastTransferFrom"),
     categories: [],
     lastCategory: +localStorage.getItem("lastCategory"),
-    // The debts made in the month on screen (they come with `GET /data`) and all of them (`GET /debts`, `null` until they arrive or when the API has no debts).
+    // The debts of the month on screen, for its column, and the same ones for the forms (see `splitDebts`; `null` when the API has no debts).
     debts: [],
     allDebts: null,
     debtModal: false,
@@ -113,7 +115,6 @@ export function MainView({ }) {
     }
 
     setState(prev => ({ ...prev, loading: true }))
-    loadDebts()
 
     axios.get(
       `${api_url}/data`,
@@ -130,15 +131,15 @@ export function MainView({ }) {
       ...prev,
       date,
       // The recurring expenses and the ones that pay a debt come in `expenses`: here they are groups of their own (`recurring`, `debts`).
-      rawSources: withDebtPayments(withRecurring(res.data.expenses)),
-      sources: sortSources(withDebtPayments(withRecurring(res.data.expenses)), prev.sort, res.data.categories),
+      rawSources: withDebtPayments(withRecurring(res.data.sources)),
+      sources: sortSources(withDebtPayments(withRecurring(res.data.sources)), prev.sort, res.data.categories),
       categories: res.data.categories,
       filters: prev.filtersMonth === date ? prev.filters : emptyFilters(prev.filters.types),
       filtersMonth: date,
       summary: res.data.summary ?? null,
       range: res.data.range ?? null,
       rates: res.data.rates ?? {},
-      debts: debtsOf(res.data),
+      ...splitDebts(res.data),
     })))
     .catch(err => {
       if (err?.status === 401) {
@@ -147,16 +148,6 @@ export function MainView({ }) {
       }
     })
     .finally(() => setState(prev => ({ ...prev, loading: false })))
-  }
-
-  /** All the debts (for the form of an expense). With an API that has none, or any error, they stay `null` and everything about them is hidden. */
-  function loadDebts() {
-    axios.get(
-      `${api_url}/debts`,
-      { headers: { Authorization: `Bearer ${localStorage.getItem("token")}` } }
-    )
-    .then(res => setState(prev => ({ ...prev, allDebts: debtsOf(res.data, null) })))
-    .catch(() => setState(prev => ({ ...prev, allDebts: null })))
   }
 
   /** Year and month (0 to 11) being shown: the saved date, or the current month. */
@@ -225,6 +216,11 @@ export function MainView({ }) {
   function changeSort(sort) {
     localStorage.setItem("sort", sort)
     setState(prev => ({ ...prev, sort, sources: sortSources(prev.rawSources, sort, prev.categories) }))
+  }
+
+  function changeGrouping(grouped) {
+    localStorage.setItem("groupByType", grouped)
+    setState(prev => ({ ...prev, grouped }))
   }
 
   function logout() {
@@ -489,7 +485,7 @@ export function MainView({ }) {
           <Button size="small" color="secondary" variant="outlined" onClick={openSettingsModal} disabled={state.editing}>Settings</Button>
           <Button size="small" color="info" variant={!state.simple ? "outlined" : "contained"} onClick={changeMode} disabled={state.editing}>{state.simple ? "advanced" : "simple"}</Button>
         </CardActions>
-        <ViewBar state={state} setState={setState} changeSort={changeSort} />
+        <ViewBar state={state} setState={setState} changeSort={changeSort} changeGrouping={changeGrouping} />
         <CardContent sx={{ width: "calc(100% - 2rem)", p: 0, pl: "1rem", pb: 0, mb: "1rem", ":last-child": {mb: "1rem", pb: 0 } }}>
           <ExpensesTable
             state={state}

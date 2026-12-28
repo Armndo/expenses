@@ -1,5 +1,5 @@
 import { ExpenseItem } from "@/components"
-import { CHIP_COLORS, TABLE_GROUPS, currencySymbol, debtTotals, visibleDebts, emptyFilters, hasFilters, isCard, kindLabel, lastMonthCleared, lastMonthOwed, lastMonthPaid, monthlyShare, numberFormat, visibleSources } from "@/utils/functions"
+import { CHIP_COLORS, currencySymbol, debtTotals, visibleDebts, emptyFilters, hasFilters, isCard, kindLabel, lastMonthCleared, lastMonthOwed, lastMonthPaid, monthlyShare, numberFormat, tableBlocks, visibleSources } from "@/utils/functions"
 import { Fragment, useEffect } from "react"
 import { Button, Chip, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Tooltip, Typography } from "@mui/material"
 
@@ -86,10 +86,10 @@ export function ExpensesTable({ state, setState, openModal, openIncomeModal, ope
       document.querySelector("td.highlight")?.scrollIntoView({ block: "center", behavior: "smooth" })
     }
   }, [state.highlight, state.sources])
-  // How tall each group is: the most rows any source has in it.
-  const rows = Object.fromEntries(TABLE_GROUPS.map(group => [group.key, Math.max(0, ...sources.map(source => source[group.key]?.length ?? 0))]))
-  // The debts sit on the first rows, which are the expenses (no colour): that group is as tall as the debts if they are more than the expenses.
-  rows.expenses = Math.max(rows.expenses, debts.length)
+  // The blocks of rows of the table: one per group of records, or everything as one list when it does not group by type.
+  const blocks = tableBlocks(sources, { grouped: state.grouped, sort: state.sort, categories: state.categories })
+  // The debts sit on the first rows, those of the first block, which is as tall as the debts if they are more than its rows.
+  blocks[0].height = Math.max(blocks[0].height, debts.length)
 
   return (
     sources.length > 0 || debts.length > 0 ?
@@ -145,11 +145,11 @@ export function ExpensesTable({ state, setState, openModal, openIncomeModal, ope
           </TableRow>
         </TableHead>
         <TableBody>
-          {Array(Object.values(rows).reduce((a, b) => a + b, 0)).fill(null).map((_, index) =>
+          {Array(blocks.reduce((total, block) => total + block.height, 0)).fill(null).map((_, index) =>
             <ExpenseItem
               key={index}
               index={index}
-              rows={rows}
+              blocks={blocks}
               debts={debts}
               openDebtModal={openDebtModal}
               payDebt={payDebt}

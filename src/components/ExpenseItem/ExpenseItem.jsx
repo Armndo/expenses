@@ -184,38 +184,42 @@ function SimpleItem({ categories, className, item, source, target = "expenses" }
 }
 
 /**
- * Rows go by group, in the order of `TABLE_GROUPS`; `rows` has the height of each group. The debts have a column of their own at the end: the
- * debt `index` is on the row `index`, which is always one of the expenses (the first group, with no colour), because the table makes that group
- * at least as tall as the number of debts; where a source has no expense there is a `-`.
+ * The rows go by block, in the order of `blocks` (see `tableBlocks`): a group of records, or everything as one list. The debts have a column
+ * of their own at the end: the debt `index` is on the row `index`, which is always one of the first block, because the table makes that block
+ * at least as tall as the number of debts; where a source has no record there is a `-`.
  */
-export function ExpenseItem({ index, rows, debts = [], state, setState, openModal, openIncomeModal, openTransferModal, openDebtModal = () => null, payDebt = () => null, categories }) {
+export function ExpenseItem({ index, blocks, debts = [], state, setState, openModal, openIncomeModal, openTransferModal, openDebtModal = () => null, payDebt = () => null, categories }) {
   let position = index
-  let group = TABLE_GROUPS[0]
+  let block = blocks[0]
 
-  for (const candidate of TABLE_GROUPS) {
-    group = candidate
+  for (const candidate of blocks) {
+    block = candidate
 
-    if (position < rows[candidate.key]) break
+    if (position < candidate.height) break
 
-    position -= rows[candidate.key]
+    position -= candidate.height
   }
 
-  const className = group.cell
-  // The record the search went to: its cells are marked for a moment (`td.highlight`).
-  const type = group.record
-  const marked = item => !!item && state.highlight?.type === type && state.highlight?.id === item.id
-  const open = { expense: openModal, income: openIncomeModal, transfer: openTransferModal }[group.record]
+  // The group the block is of, whose colour its empty cells take too; the mixed list has none, each of its rows has its own.
+  const band = TABLE_GROUPS.find(group => group.key === block.key)
+  const open = { expense: openModal, income: openIncomeModal, transfer: openTransferModal }
 
   return (
     <TableRow key={`row_${index}`}>
       {visibleSources(state).map((source, idx) => {
-        const item = source[group.key]?.[position]
+        const entry = block.rows[idx]?.[position]
+        const item = entry?.item
+        const group = entry ? TABLE_GROUPS.find(candidate => candidate.key === entry.group) : band
+        const className = group?.cell ?? null
+        const target = group?.key ?? "expenses"
+        // The record the search went to: its cells are marked for a moment (`td.highlight`).
+        const marked = !!item && state.highlight?.type === group.record && state.highlight?.id === item.id
 
         if (state.simple) return <SimpleItem
           key={`r${index}c${idx}`}
           categories={categories}
-          className={`simple ${className ?? ""}${marked(item) ? " highlight" : ""}`}
-          target={group.key}
+          className={`simple ${className ?? ""}${marked ? " highlight" : ""}`}
+          target={target}
           item={item}
           source={source}
         />
@@ -225,10 +229,10 @@ export function ExpenseItem({ index, rows, debts = [], state, setState, openModa
           categories={categories}
           setState={setState}
           source={source}
-          target={group.key}
-          className={marked(item) ? `${className ?? ""} highlight` : className}
+          target={target}
+          className={marked ? `${className ?? ""} highlight` : className}
           item={item}
-          openModal={open}
+          openModal={open[group.record]}
         />
 
         return Array(5).fill(null).map((_, i) => <TableCell key={`r${index}esp_${i}`} className={className}>-</TableCell>)
@@ -243,8 +247,8 @@ export function ExpenseItem({ index, rows, debts = [], state, setState, openModa
           openDebtModal={openDebtModal}
           payDebt={payDebt}
         />
-        // The bands of the groups run through this column too: its empty cells take the colour of the row.
-        : Array(state.simple ? 4 : 5).fill(null).map((_, i) => <TableCell key={`r${index}debt_${i}`} className={className} />))}
+        // The bands of the groups run through this column too: its empty cells take the colour of the block.
+        : Array(state.simple ? 4 : 5).fill(null).map((_, i) => <TableCell key={`r${index}debt_${i}`} className={band?.cell}>-</TableCell>))}
     </TableRow>
   )
 }

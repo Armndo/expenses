@@ -1,21 +1,27 @@
 import { describe, expect, it } from "vitest"
-import { canConvert, convertPayload, debtError, debtOptionLabel, debtPayload, debtPreview, debtTotals, debtsAvailable, debtsOf, hiddenTypes, payableDebts, paymentFor, visibleDebts, withDebtPayments } from "./debts"
+import { canConvert, convertPayload, debtError, debtOptionLabel, debtPayload, debtPreview, debtTotals, debtsAvailable, hiddenTypes, payableDebts, paymentFor, splitDebts, visibleDebts, withDebtPayments } from "./debts"
 import { emptyFilters } from "./filters"
 
 const debt = { id: 1, person: "Larry", amount: 15571.35, date: "2026-11-10", paid: 2495.23, pending: 13076.12 }
 
-describe("debtsOf", () => {
-  it("is the list of debts of the answer", () => {
-    expect(debtsOf({ debts: [debt] })).toEqual([debt])
-    expect(debtsOf({ debts: [] }, null)).toEqual([])
+describe("splitDebts", () => {
+  const sent = { ...debt, total_paid: 5090.46, total_pending: 10480.89 }
+
+  it("keeps what is left of the month for the column and what is left of everything for the forms", () => {
+    const { debts, allDebts } = splitDebts({ debts: [sent] })
+
+    expect(debts).toEqual([sent])
+    expect(allDebts[0]).toMatchObject({ id: 1, paid: 5090.46, pending: 10480.89 })
   })
 
-  it("is the fallback when the API does not send them (an older one) or sends something else", () => {
-    expect(debtsOf({ expenses: [] })).toEqual([])
-    expect(debtsOf({ expenses: [] }, null)).toBeNull()
-    expect(debtsOf({ debts: "no" }, null)).toBeNull()
-    expect(debtsOf(null, null)).toBeNull()
-    expect(debtsOf(undefined)).toEqual([])
+  it("is available with an empty list", () => {
+    expect(splitDebts({ debts: [] })).toEqual({ debts: [], allDebts: [] })
+  })
+
+  it("has nothing for the forms with an API that does not send the debts or their totals", () => {
+    expect(splitDebts({ expenses: [] })).toEqual({ debts: [], allDebts: null })
+    expect(splitDebts({ debts: [debt] })).toEqual({ debts: [debt], allDebts: null })
+    expect(splitDebts(undefined)).toEqual({ debts: [], allDebts: null })
   })
 })
 
