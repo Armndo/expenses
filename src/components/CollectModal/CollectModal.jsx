@@ -23,7 +23,7 @@ export function CollectModal({ state, setState }) {
   const shown = state.date ? state.date.slice(0, 7) : `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`
   const left = collectionPreview(state.lent, collection, { shown, original: state.collectionOriginal })
   // Without the records of the month to tell, an edit goes by what was over.
-  const over = left ? left.mayBeOver : collection.excess > 0
+  const over = left ? !left.nothing && left.mayBeOver : collection.excess > 0
   const by = formatDate(collection.date)
   const owedSubheader = collection.id || !left ? undefined
     : `Owes you ${numberFormat(left.before, 2, "$")}${collection.owed - left.before >= 0.005 ? ` by ${by}, ${numberFormat(collection.owed, 2, "$")} in all` : ""}`
@@ -121,7 +121,7 @@ export function CollectModal({ state, setState }) {
                 <Typography variant="caption" sx={{ display: "block", lineHeight: 1.3, color: "text.secondary" }}>The overpaid amount does not add to the budget.</Typography>
               </>}
               sx={{ width: "100%", mr: 0, mb: "1rem", alignItems: "flex-start" }} />}
-            <RecordPreview state={state} kind="collection" />
+            {!left?.nothing && <RecordPreview state={state} kind="collection" />}
             <FormControl fullWidth required sx={{ mb: "1rem" }}>
               <InputLabel id="select-collect-source" shrink>Arrives in</InputLabel>
               <Select
