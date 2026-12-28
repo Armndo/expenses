@@ -148,6 +148,9 @@ export function expensePayload(expense) {
   delete rest.custom_every
   delete rest.scope
   delete rest.person
+  delete rest.split
+  // The form adds them back when they changed or when they stay (`ExpensesModal`).
+  delete rest.shares
 
   // To cut, the new rule starts on the charge that is cut: the date of the rule is not sent (the API would not read it).
   if (scopeOf(expense) === "following") {

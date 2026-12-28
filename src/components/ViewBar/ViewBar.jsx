@@ -100,7 +100,7 @@ export function ViewBar({ state, setState, changeSort, changeGrouping }) {
       <Box sx={{ p: "1rem", width: "min(92vw, 360px)", display: "flex", flexDirection: "column", gap: "1rem" }}>
         <Box>
           <Typography variant="caption" color="text.secondary">Type</Typography>
-          <TypeChips types={filters.types} onChange={types => change({ types })} hide={hiddenTypes(state.allDebts)} />
+          <TypeChips types={filters.types} onChange={types => change({ types })} hide={hiddenTypes(state.allDebts, state.lent)} />
         </Box>
 
         <Autocomplete

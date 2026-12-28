@@ -29,6 +29,13 @@ describe("tableBlocks", () => {
     expect(ids(tableBlocks([source], { grouped: false, sort: "amount-desc" })[0])).toEqual([7, 2, 3, 1, 5, 4, 6])
   })
 
+  it("makes a block of the loans and then one of what was collected, each in the order they came", () => {
+    const lent = [{ id: 1, kind: "collection" }, { id: 2, kind: "loan" }, { id: 3, kind: "collection" }, { id: 4, kind: "loan" }]
+    const blocks = tableBlocks([{ lent }], { sort: "date-desc" }).filter(block => block.height > 0)
+
+    expect(blocks.map(block => [block.key, ids(block)])).toEqual([["lent", [2, 4]], ["collected", [1, 3]]])
+  })
+
   it("is as tall as the source with more rows", () => {
     const [mixed] = tableBlocks([source, { expenses: [], instalments: [], incomes: [] }], { grouped: false, sort: "date-desc" })
 

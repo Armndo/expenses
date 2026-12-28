@@ -1,6 +1,6 @@
 /* eslint-disable react/prop-types -- the project has no PropTypes; `state` is the one big object of MainView */
 import { api_url } from "@/env"
-import { billingOf, chargesIn, currencySymbol, debtPreview, everyText, expenseDelta, numberFormat, periodText, previewBudget, previewRecords, previewSource, recordEffect } from "@/utils/functions"
+import { billingOf, chargesIn, collectionPreview, currencySymbol, debtPreview, everyText, expenseDelta, numberFormat, periodText, previewBudget, previewRecords, previewSource, recordEffect } from "@/utils/functions"
 import { Box, Typography } from "@mui/material"
 import axios from "axios"
 import { useEffect, useState } from "react"
@@ -115,7 +115,8 @@ function effectsBySource(entries, shown) {
 }
 
 /**
- * Under the amount of a form of an expense, an income or a transfer: the month it is billed in (expenses and incomes) and how the
+ * Under the amount of a form of an expense, an income, a transfer, a loan (billed like an expense) or a collection (which counts by the
+ * calendar month of its date, like a transfer, into one source): the month it is billed in (expenses and incomes) and how the
  * balance of the sources it touches would change with the amount that is written, with what is left of the debt from earlier
  * periods of a card and the month's budget. The sums use what `GET /data` already sent (`balance` and `previous_balance` as of the
  * month on screen); only the billing month of an expense or an income comes from the API.
@@ -125,8 +126,14 @@ export function RecordPreview({ state, kind }) {
   const { record, original: previous } = kind === "expense" ? previewRecords(state[kind], state[`${kind}Original`] ?? null) : { record: state[kind], original: state[`${kind}Original`] ?? null }
   const original = previous ?? null
   const isTransfer = kind === "transfer"
-  const info = usePeriod(isTransfer ? null : record)
-  const oldInfo = usePeriod(isTransfer || !original ? null : original)
+  // What needs no billing month: it counts in the month of its date.
+  const calendar = isTransfer || kind === "collection"
+  // A loan that was `Already lent` has no source: it moved nothing.
+  const old = original?.source_id || isTransfer ? original : null
+  const info = usePeriod(calendar ? null : record)
+  const oldInfo = usePeriod(calendar || !old ? null : old)
+  // The signed amount a source gets from a record, per period.
+  const signed = value => kind === "expense" ? expenseDelta(value) : kind === "loan" ? -value.amount : +value.amount
   const now = new Date()
   const shown = state.date ? state.date.slice(0, 7) : `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`
   const sources = state.sources
@@ -166,19 +173,39 @@ export function RecordPreview({ state, kind }) {
     if (month > shown) {
       applies = month
     }
+  } else if (kind === "collection") {
+    const month = `${record.date ?? ""}`.slice(0, 7)
+    const to = find(record.source_id)
+    const oldMonth = `${original?.date ?? ""}`.slice(0, 7)
+
+    if (to && /^\d{4}-\d{2}$/.test(month) && amount > 0) {
+      entries.push({ sourceId: to.id, kind: "transfer", amount, period: month })
+
+      if (original) {
+        entries.push({ sourceId: original.source_id, kind: "transfer", amount: -original.amount, period: oldMonth })
+      }
+
+      // What comes back is taken off what was spent, so the budget of its month gets it.
+      // What is over and skips the budget does not.
+      const skipped = record.skip_budget ? collectionPreview(state.lent, record)?.over ?? record.excess ?? 0 : 0
+      const oldSkipped = original?.skip_budget ? original.excess ?? 0 : 0
+      budget = previewBudget(state.summary, state.rates, "MXN", (month === shown ? amount - skipped : 0) - (original && oldMonth === shown ? original.amount - oldSkipped : 0), shown, shown)
+
+      if (month > shown) {
+        applies = month
+      }
+    }
   } else {
     const source = find(record?.source_id)
-    const delta = kind === "expense" ? expenseDelta(record ?? {}) : amount
+    const delta = record?.source_id ? signed(record) : 0
 
-    ready = hasAmount && !!source && !!info && (!original || !!oldInfo)
+    ready = hasAmount && !!source && !!info && (!old || !!oldInfo)
 
     if (ready) {
       entries.push({ sourceId: source.id, kind: "periodic", amount: delta, period: info.period, last: info.last, every: everyOf(record) })
 
-      if (original) {
-        const oldDelta = kind === "expense" ? expenseDelta(original) : +original.amount
-
-        entries.push({ sourceId: original.source_id, kind: "periodic", amount: -oldDelta, period: oldInfo.period, last: oldInfo.last, every: everyOf(original) })
+      if (old) {
+        entries.push({ sourceId: old.source_id, kind: "periodic", amount: -signed(old), period: oldInfo.period, last: oldInfo.last, every: everyOf(old) })
       }
 
       if (info.period > shown) {
@@ -186,30 +213,30 @@ export function RecordPreview({ state, kind }) {
       }
 
       // The budget of the month on screen: only what falls in it, and only when the source did not change.
-      if (!original || original.source_id === record.source_id) {
+      if (!old || old.source_id === record.source_id) {
         // It weighs on the budget of the month on screen when it has a charge there (a recurring expense every N months, the rest in its period).
         const budgetOf = (value, skip, data, every) => (chargesIn(data.period, data.last, shown, every) && !skip ? value : 0)
         const next = budgetOf(delta, kind === "income" && record.skip_budget, info, everyOf(record))
-        const previous = original ? budgetOf(kind === "expense" ? expenseDelta(original) : +original.amount, kind === "income" && original.skip_budget, oldInfo, everyOf(original)) : 0
+        const previous = old ? budgetOf(signed(old), kind === "income" && old.skip_budget, oldInfo, everyOf(old)) : 0
 
         budget = previewBudget(state.summary, state.rates, source.currency, next - previous, shown, shown)
       }
     }
   }
 
-  const previews = ready || isTransfer
+  const previews = ready || calendar
     ? [...effectsBySource(entries, shown)].map(([id, effects]) => previewSource(find(id), effects)).filter(Boolean)
     : []
   // A source that changed by nothing is not shown (an edit that keeps the amount, or a record that falls after the month on screen).
   const shownPreviews = hasAmount ? previews.filter(preview => Math.abs(preview.change) >= 0.005 || (preview.lastOwed && Math.abs(preview.lastOwed.before - preview.lastOwed.after) >= 0.005)) : []
-  const every = isTransfer ? null : everyOf(record)
+  const every = calendar ? null : everyOf(record)
   // A recurring expense says how often it repeats and until when: `November 2026, every month until April 2027`.
-  const billsIn = !isTransfer && info
+  const billsIn = !calendar && info
     ? (every ? `${periodText(info.period, null, MONTHS)}, every ${everyText(every)}${info.last ? ` until ${periodText(info.last, null, MONTHS)}` : ""}` : periodText(info.period, info.last, MONTHS))
     : null
 
   // The debt this expense pays: how much is left of it before and after.
-  const debtLine = !isTransfer && kind === "expense" && billingOf(record ?? {}) === "one" ? debtPreview(state.allDebts, record, original) : null
+  const debtLine = kind === "expense" && billingOf(record ?? {}) === "one" ? debtPreview(state.allDebts, record, original) : null
 
   if (!billsIn && shownPreviews.length === 0 && !budget && !applies && !debtLine) {
     return null

@@ -1,8 +1,9 @@
 import { api_url } from "@/env"
+import { AttachMoneyTwoTone } from "@mui/icons-material"
 import { isCard, kindLabel, numberFormat, SPLIT_COLORS } from "@/utils/functions"
-import { Box, Button, Card, CardActions, CardContent, CardHeader, Chip, MenuItem, Select, TextField, Typography } from "@mui/material"
+import { Box, Button, Card, CardActions, CardContent, CardHeader, Chip, InputAdornment, MenuItem, Select, TextField, Tooltip, Typography } from "@mui/material"
 import axios from "axios"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { useNavigate } from "react-router-dom"
 
 // Light indigo, the colour of the exchange rate chip of the main view.
@@ -31,12 +32,45 @@ function whole(value) {
  * pickers and takes no new movements, but it keeps showing in the months where it has movements and its money still counts.
  * `state.sources` and `state.categories` come from `GET /data`; after a change `reload` fetches them again and the modal
  * stays open so several can be changed in a row.
+ *
+ * The `Budget` tab edits the settings (`GET|PUT /settings`): an empty budget means none and an empty budget start means the same month
+ * as the balance start. They change every month, so saving them reloads the page.
  */
 export function ManageModal({ state, setState, reload }) {
   const navigate = useNavigate()
   const [tab, setTab] = useState("sources")
   const [form, setForm] = useState(null)
   const [saving, setSaving] = useState(false)
+  // `{ balance_start: "YYYY-MM", budget_start: "YYYY-MM" or null, monthly_budget }`, `null` until they arrive.
+  const [settings, setSettings] = useState(null)
+  const budgetShown = !!state.manageModal && tab === "budget"
+
+  // Asked every time the tab is shown, so it never holds what was typed and not saved.
+  useEffect(() => {
+    if (!budgetShown) {
+      setSettings(null)
+      return
+    }
+
+    let current = true
+
+    axios.get(`${api_url}/settings`, { headers: { Authorization: `Bearer ${localStorage.getItem("token")}` } })
+    .then(res => current && setSettings({
+      balance_start: res.data.balance_start.slice(0, 7),
+      budget_start: res.data.budget_start?.slice(0, 7) ?? null,
+      monthly_budget: res.data.monthly_budget,
+    }))
+    .catch(err => {
+      if (err?.status === 401) {
+        localStorage.removeItem("token")
+        navigate("/login")
+      }
+    })
+
+    return () => {
+      current = false
+    }
+  }, [budgetShown]) // eslint-disable-line react-hooks/exhaustive-deps -- `navigate` changes nothing that is asked
 
   function closeModal() {
     setForm(null)
@@ -201,6 +235,134 @@ export function ManageModal({ state, setState, reload }) {
     send(axios.put(`${api_url}/categories/${category.id}`, { disabled: !category.disabled }, config()))
   }
 
+  // ---- people (of the debts, both ways)
+  function editPerson(person) {
+    setForm({ type: "person", id: person.id, name: person.name, into: "" })
+  }
+
+  function savePerson() {
+    const name = form.name.trim()
+
+    if (name === "") {
+      alert("The name is required.")
+      return
+    }
+
+    if (nameTaken(state.people, name, form.id)) {
+      alert("There is already a person with that name: merge them instead.")
+      return
+    }
+
+    send(axios.put(`${api_url}/people/${form.id}`, { name }, config()))
+  }
+
+  function mergePerson() {
+    const into = state.people.find(person => person.id === form.into)
+
+    if (!into || !confirm(`Move everything of ${form.name} to ${into.name} and delete ${form.name}? It cannot be undone.`)) {
+      return
+    }
+
+    send(axios.post(`${api_url}/people/${form.id}/merge`, { into: into.id }, config()))
+  }
+
+  /** The API keeps a person with history. */
+  function deletePerson(person) {
+    if (!confirm(`Delete ${person.name}?`)) {
+      return
+    }
+
+    setSaving(true)
+
+    axios.delete(`${api_url}/people/${person.id}`, config())
+    .then(() => reload())
+    .catch(err => {
+      if (err?.status === 401) {
+        localStorage.removeItem("token")
+        navigate("/login")
+        return
+      }
+
+      alert(`${person.name} has debts or payments, so it stays. Merge it into another person if it is a repeated one.`)
+    })
+    .finally(() => setSaving(false))
+  }
+
+  // ---- budget
+  function editSettings(field, value) {
+    setSettings(prev => ({ ...prev, [field]: value !== "" ? value : null }))
+  }
+
+  function saveSettings() {
+    const { balance_start, budget_start, monthly_budget } = settings
+
+    if (!/^\d{4}-\d{2}$/.test(balance_start ?? "")) {
+      alert("Incorrect 'Balance start' format.")
+      return
+    }
+
+    if (budget_start !== null && !/^\d{4}-\d{2}$/.test(budget_start)) {
+      alert("Incorrect 'Budget start' format.")
+      return
+    }
+
+    if (monthly_budget !== null && (isNaN(monthly_budget) || +monthly_budget < 0)) {
+      alert("Incorrect 'Monthly budget' format.")
+      return
+    }
+
+    setSaving(true)
+
+    axios.put(`${api_url}/settings`, { balance_start, budget_start, monthly_budget: monthly_budget === null ? null : +monthly_budget }, config())
+    .then(() => window.location.reload())
+    .catch(err => {
+      setSaving(false)
+
+      if (err?.status === 401) {
+        localStorage.removeItem("token")
+        navigate("/login")
+        return
+      }
+
+      alert("It could not be saved.")
+    })
+  }
+
+  function budgetForm() {
+    return settings && <form onSubmit={e => { e.preventDefault(); saveSettings() }}>
+      <TextField
+        required
+        sx={{ width: "100%", mt: ".5rem", mb: "1rem" }}
+        label="Balance start"
+        type="month"
+        value={settings.balance_start ?? ""}
+        onChange={e => editSettings("balance_start", e.target.value)}
+        slotProps={{ inputLabel: { shrink: true } }}
+      />
+      <TextField
+        sx={{ width: "100%", mb: "1rem" }}
+        label="Budget start"
+        type="month"
+        value={settings.budget_start ?? ""}
+        onChange={e => editSettings("budget_start", e.target.value)}
+        slotProps={{ inputLabel: { shrink: true } }}
+      />
+      <TextField
+        sx={{ width: "100%" }}
+        label="Monthly budget"
+        type="number"
+        placeholder="No budget"
+        value={settings.monthly_budget ?? ""}
+        onChange={e => editSettings("monthly_budget", e.target.value)}
+        slotProps={{
+          inputLabel: { shrink: true },
+          input: { startAdornment: <InputAdornment sx={{ mr: 1 }}><AttachMoneyTwoTone /></InputAdornment> },
+          htmlInput: { min: 0, step: 0.01 },
+        }}
+      />
+    </form>
+  }
+
   // Name and chips on the left (the chips go under the name when there is no room), the buttons on the right in one line.
   const row = { display: "flex", alignItems: "center", justifyContent: "space-between", gap: ".5rem", py: ".5rem", borderBottom: "1px solid #0000001f" }
   const info = { minWidth: 0, display: "flex", flexDirection: "column", alignItems: "flex-start", gap: ".25rem" }
@@ -246,6 +408,50 @@ export function ManageModal({ state, setState, reload }) {
     </>
   }
 
+  function peopleList() {
+    return <>
+      {state.people.map(person => <Box key={person.id} sx={row}>
+        <Box sx={info}>
+          <Typography sx={{ fontWeight: 500, overflowWrap: "anywhere" }}>{person.name}</Typography>
+        </Box>
+        <Box sx={actions}>
+          <Button size="small" variant="outlined" onClick={() => editPerson(person)} disabled={saving}>Edit</Button>
+          {person.in_use
+            ? <Tooltip title="Has debts, loans or payments: merge it into another person if it is a repeated one" enterTouchDelay={0}><span><Button size="small" variant="outlined" color="warning" disabled>Delete</Button></span></Tooltip>
+            : <Button size="small" variant="outlined" color="warning" onClick={() => deletePerson(person)} disabled={saving}>Delete</Button>}
+        </Box>
+      </Box>)}
+      {state.people.length === 0 && <Typography>Nobody yet: a person is added by saving a debt or a loan with their name.</Typography>}
+    </>
+  }
+
+  function personForm() {
+    const others = state.people.filter(person => person.id !== form.id)
+
+    return <form onSubmit={e => { e.preventDefault(); savePerson() }}>
+      <TextField
+        required
+        autoFocus
+        sx={{ width: "100%", mb: "1.5rem" }}
+        label="Name"
+        placeholder="Name of the person"
+        value={form.name}
+        onChange={e => setForm(prev => ({ ...prev, name: e.target.value }))}
+        slotProps={{ inputLabel: { shrink: true }, htmlInput: { maxLength: 255 } }}
+      />
+      {others.length > 0 && <>
+        <Typography variant="body2" color="text.secondary" sx={{ mb: ".5rem" }}>Repeated? Merge it into another person, who keeps the debts, loans and payments.</Typography>
+        <Box sx={{ display: "flex", gap: ".5rem" }}>
+          <Select size="small" displayEmpty sx={{ flex: 1 }} value={form.into} onChange={e => setForm(prev => ({ ...prev, into: e.target.value }))}>
+            <MenuItem value="">Choose a person</MenuItem>
+            {others.map(person => <MenuItem key={person.id} value={person.id}>{person.name}</MenuItem>)}
+          </Select>
+          <Button variant="outlined" color="warning" onClick={mergePerson} disabled={saving || form.into === ""}>Merge</Button>
+        </Box>
+      </>}
+    </form>
+  }
+
   function sourceForm() {
     const kindLocked = Boolean(form.id) && form.hasMovements
 
@@ -255,9 +461,10 @@ export function ManageModal({ state, setState, reload }) {
         autoFocus
         sx={{ width: "100%", mb: "1rem" }}
         label="Name"
+        placeholder="Name of the account or card"
         value={form.name}
         onChange={e => setForm(prev => ({ ...prev, name: e.target.value }))}
-        slotProps={{ htmlInput: { maxLength: NAME_MAX } }}
+        slotProps={{ inputLabel: { shrink: true }, htmlInput: { maxLength: NAME_MAX } }}
       />
       <Box sx={{ mb: "1rem" }}>
         <Box sx={{ display: "flex", gap: ".5rem" }}>
@@ -270,11 +477,12 @@ export function ManageModal({ state, setState, reload }) {
         required
         sx={{ width: "100%", mb: "1rem" }}
         label="Cutoff day"
+        placeholder="0"
         type="number"
         helperText="The day the statement closes, from 0 to 27. 0 bills by calendar month."
         value={form.cutoff}
         onChange={e => setForm(prev => ({ ...prev, cutoff: e.target.value }))}
-        slotProps={{ htmlInput: { min: 0, max: 27, step: 1 } }}
+        slotProps={{ inputLabel: { shrink: true }, htmlInput: { min: 0, max: 27, step: 1 } }}
       />}
       <Select
         sx={{ width: "100%" }}
@@ -293,16 +501,19 @@ export function ManageModal({ state, setState, reload }) {
         autoFocus
         sx={{ width: "100%", mb: "1rem" }}
         label="Name"
+        placeholder="Name of the category"
         value={form.name}
         onChange={e => setForm(prev => ({ ...prev, name: e.target.value }))}
-        slotProps={{ htmlInput: { maxLength: NAME_MAX } }}
+        slotProps={{ inputLabel: { shrink: true }, inputLabel: { shrink: true }, htmlInput: { maxLength: NAME_MAX } }}
       />
       <TextField
         sx={{ width: "100%", mb: "1rem" }}
         label="Alias"
+        placeholder="🍔"
         helperText="An emoji or a few characters, shown before the name."
         value={form.alias}
         onChange={e => setForm(prev => ({ ...prev, alias: e.target.value }))}
+       slotProps={{ inputLabel: { shrink: true } }}
       />
       <Box sx={{ display: "flex", alignItems: "center", gap: ".75rem", mb: "1rem" }}>
         <Typography>Colour</Typography>
@@ -312,11 +523,12 @@ export function ManageModal({ state, setState, reload }) {
       <TextField
         sx={{ width: "100%" }}
         label="Order"
+        placeholder="1"
         type="number"
         helperText="Where it goes in the lists (0 to 255); the lower ones come first."
         value={form.order}
         onChange={e => setForm(prev => ({ ...prev, order: e.target.value }))}
-        slotProps={{ htmlInput: { min: 0, max: 255, step: 1 } }}
+        slotProps={{ inputLabel: { shrink: true }, htmlInput: { min: 0, max: 255, step: 1 } }}
       />
     </form>
   }
@@ -328,18 +540,23 @@ export function ManageModal({ state, setState, reload }) {
         {!form && <Box sx={{ px: "1rem", pb: ".5rem", display: "flex", gap: ".5rem", flex: "none" }}>
           <Toggle label="Sources" selected={tab === "sources"} onClick={() => setTab("sources")} />
           <Toggle label="Categories" selected={tab === "categories"} onClick={() => setTab("categories")} />
+          {state.lent && <Toggle label="People" selected={tab === "people"} onClick={() => setTab("people")} />}
+          <Toggle label="Budget" selected={tab === "budget"} onClick={() => setTab("budget")} />
         </Box>}
         <CardContent sx={{ overflowY: "auto", flex: 1, minHeight: 0 }}>
-          {form ? (form.type === "source" ? sourceForm() : categoryForm()) : (tab === "sources" ? sourceList() : categoryList())}
+          {form
+            ? { source: sourceForm, category: categoryForm, person: personForm }[form.type]()
+            : { sources: sourceList, categories: categoryList, people: peopleList, budget: budgetForm }[tab]()}
         </CardContent>
         <CardActions sx={{ p: "1rem", flex: "none" }}>
           {form
             ? <>
-              <Button color="success" type="button" variant="contained" onClick={form.type === "source" ? saveSource : saveCategory} disabled={saving}>{form.id ? "update" : "save"}</Button>
+              <Button color="success" type="button" variant="contained" onClick={{ source: saveSource, category: saveCategory, person: savePerson }[form.type]} disabled={saving}>{form.id ? "update" : "save"}</Button>
               <Button color="error" type="button" variant="contained" onClick={() => setForm(null)} disabled={saving}>Cancel</Button>
             </>
             : <>
-              <Button color="success" type="button" variant="contained" onClick={tab === "sources" ? newSource : newCategory}>{tab === "sources" ? "New source" : "New category"}</Button>
+              {tab === "budget" && <Button color="success" type="button" variant="contained" onClick={saveSettings} disabled={saving || !settings}>save</Button>}
+              {(tab === "sources" || tab === "categories") && <Button color="success" type="button" variant="contained" onClick={tab === "sources" ? newSource : newCategory}>{tab === "sources" ? "New source" : "New category"}</Button>}
               <Button color="error" type="button" variant="contained" onClick={closeModal}>Close</Button>
             </>}
         </CardActions>

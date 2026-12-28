@@ -60,7 +60,7 @@ describe("overviewSources", () => {
     expect(out.split.recurring.amount).toBe(199)
     expect(out.split.instalments.amount).toBe(100)
     expect(out.total).toBe(399)
-    expect(out.types.map(type => [type.name, type.expenses_count, type.expenses_sum_amount])).toEqual([["Credit", 1, 100], ["Debit", 0, 0], ["Recurring", 1, 199], ["Debts", 0, 0], ["Instalments", 1, 100]])
+    expect(out.types.map(type => [type.name, type.expenses_count, type.expenses_sum_amount])).toEqual([["Credit", 1, 100], ["Debit", 0, 0], ["Recurring", 1, 199], ["Debts", 0, 0], ["Instalments", 1, 100], ["Lent", 0, 0]])
     expect(out.split.recurring.share).toBeCloseTo(199 / 399, 6)
   })
 
@@ -72,13 +72,13 @@ describe("overviewSources", () => {
     expect(out.split.debit.amount).toBe(300)
     expect(out.split.debts.amount).toBe(2495.23)
     expect(out.total).toBe(2795.23)
-    expect(out.types.find(type => type.name === "Debts")).toMatchObject({ expenses_count: 1, expenses_sum_amount: 2495.23, color: "#ffb74d" })
+    expect(out.types.find(type => type.name === "Debts")).toMatchObject({ expenses_count: 1, expenses_sum_amount: 2495.23, color: "#f2d26b" })
   })
 
   it("gives each type the shape of a category so the bars and the pie can draw it", () => {
     const { types } = overviewSources(sources, { USD: 20 })
 
-    expect(types.map(type => type.name)).toEqual(["Credit", "Debit", "Recurring", "Debts", "Instalments"])
+    expect(types.map(type => type.name)).toEqual(["Credit", "Debit", "Recurring", "Debts", "Instalments", "Lent"])
     expect(types[0]).toMatchObject({ expenses_count: 2, expenses_sum_amount: 150 })
   })
 })

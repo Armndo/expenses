@@ -25,15 +25,19 @@ function App({ children }) {
     }
   ])
 
+  // The chip with the environment turns the tint off and on, to see the colours as they are in production.
+  const tinted = env_name && !localStorage.getItem("plainColors")
+
   useEffect(() => {
     if (!env_name) return
 
-    document.body.style.backgroundColor = DEV_BACKGROUND
     document.title = `Expenses · ${env_name}`
-  }, [])
+
+    if (tinted) document.body.style.backgroundColor = DEV_BACKGROUND
+  }, [tinted])
 
   const theme = createTheme({
-    ...(env_name ? {
+    ...(tinted ? {
       palette: { background: { default: DEV_BACKGROUND, paper: DEV_PAPER } },
       // The sticky header of the table (the name and chips of each source) takes `background.default` by
       // default, which would be the page colour instead of the card's one.

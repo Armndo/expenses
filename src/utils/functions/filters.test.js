@@ -17,7 +17,7 @@ const sources = [
     transfers: [{ id: 5, date: "2026-11-06", signed_amount: -1500, amount: 1500, description: "Pago", counterpart_name: "Invex" }],
   },
 ]
-const all = { expenses: true, recurring: true, debts: true, instalments: true, incomes: true, transfers: true }
+const all = { expenses: true, recurring: true, debts: true, instalments: true, lent: true, incomes: true, transfers: true }
 const f = patch => ({ ...emptyFilters(all), ...patch })
 const ids = (result, group) => result.flatMap(source => source[group].map(item => item.id))
 const filter = (patch, context = { categories, rates }) => filterSources(sources, f(patch), context)

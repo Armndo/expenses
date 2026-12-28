@@ -47,7 +47,7 @@ td.recurring {
 }
 
 td.debt {
-  background: #ffb74d;
+  background: #f2d26b;
 }
 
 td.instalment {
@@ -56,6 +56,14 @@ td.instalment {
 
 td.income {
   background: #c8e6c9;
+}
+
+td.lent {
+  background: #a5d5e8;
+}
+
+td.collected {
+  background: #8fd6c4;
 }
 
 td.transfer {
@@ -237,12 +245,20 @@ input::-webkit-calendar-picker-indicator {
   display: none;
   -webkit-appearance: none;
 }
-/* The record the search went to: a marker colour that fades out (the row keeps its own colour afterwards). */
+/* The record the search went to: a marker colour that fades into the row's own one (no last keyframe: it ends where the cell is). */
 td.highlight {
   animation: highlight-fade 4s ease-out;
 }
 
 @keyframes highlight-fade {
   0%, 40% { background-color: #fff176; }
-  100% { background-color: transparent; }
+}
+
+/* An `Autocomplete` has less room on the left than the other inputs, which leaves its icon out of line with theirs. */
+.expenses-modal .MuiAutocomplete-root .MuiOutlinedInput-root.MuiInputBase-adornedStart {
+  padding-left: 14px;
+}
+
+.expenses-modal .MuiAutocomplete-root .MuiOutlinedInput-root.MuiInputBase-adornedStart .MuiAutocomplete-input {
+  padding-left: 0;
 }

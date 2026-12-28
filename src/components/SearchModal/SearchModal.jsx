@@ -2,7 +2,8 @@
 import { api_url } from "@/env"
 import { DateRangeField } from "@/components/ViewBar/DateRangeField"
 import { TYPE_COLORS, TypeChips } from "@/components/ViewBar/TypeChips"
-import { FILTER_TYPES, currencySymbol, everyText, filterCategories, formatDate, hiddenTypes, numberFormat, periodText, rowGroup } from "@/utils/functions"
+import { CHIP_COLORS, FILTER_TYPES, currencySymbol, everyText, filterCategories, formatDate, hiddenTypes, numberFormat, periodText, rowGroup } from "@/utils/functions"
+import { PeopleAlt } from "@mui/icons-material"
 import { Autocomplete, Box, Button, Card, CardActions, CardContent, CardHeader, InputAdornment, TextField, Typography } from "@mui/material"
 import axios from "axios"
 import { Fragment, useEffect, useMemo, useState } from "react"
@@ -17,7 +18,15 @@ function parseAmount(text) {
 
 /** The colour of the left edge of a row: the one of its type (the expenses are the grey of the `In full` chip). */
 function edge(row) {
+  if (row.type === "collection") {
+    return CHIP_COLORS.collected
+  }
+
   const key = rowGroup(row)
+
+  if (key === "debts" && row.type !== "debt") {
+    return CHIP_COLORS.debtPaid
+  }
 
   return TYPE_COLORS[key] === "transparent" ? "#c0c0c0" : TYPE_COLORS[key]
 }
@@ -32,7 +41,8 @@ function ResultRow({ row, onGo }) {
       row.category_name ? (row.category_alias || row.category_name) : null,
       row.source_name,
       // A debt, and the expense that pays one, say whose it is.
-      row.type === "debt" ? `Debt · ${row.person}` : row.debt_id ? `Pays ${row.person}` : null,
+      row.type === "debt" ? `Debt · ${row.person}` : row.type === "expense" && row.debt_id ? `Pays ${row.person}` : null,
+      row.type === "lent" ? `Lent to ${row.person}` : row.type === "collection" ? `Collected from ${row.person}` : null,
     ].filter(Boolean)
 
   return <Box
@@ -53,8 +63,12 @@ function ResultRow({ row, onGo }) {
     {row.instalments && <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
       {row.instalments} MSI of {numberFormat(row.monthly_share, 2, symbol)} · {periodText(row.period, row.period_last, MONTHS)}
     </Typography>}
-    {row.type === "debt" && <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
-      Paid {numberFormat(row.paid, 2, symbol)} · {numberFormat(row.pending, 2, symbol)} left
+    {row.others > 0 && <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
+      <PeopleAlt aria-hidden sx={{ fontSize: "1rem", verticalAlign: "text-bottom", color: row.others_pending > 0 ? "#3d93b8" : "#9e9e9e" }} />{" "}
+      Others' share {numberFormat(row.others, 2, symbol)} · {numberFormat(row.others_pending, 2, symbol)} left
+    </Typography>}
+    {(row.type === "debt" || row.type === "lent") && <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
+      {row.type === "lent" ? "Collected" : "Paid"} {numberFormat(row.paid, 2, symbol)} · {numberFormat(row.pending, 2, symbol)} left
     </Typography>}
     {row.recurs_every && <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
       Every {everyText(row.recurs_every)} · {row.period_last ? periodText(row.period, row.period_last, MONTHS) : `from ${periodText(row.period, null, MONTHS)}`}
@@ -78,7 +92,7 @@ function SearchPanel({ state, setState, goToRecord }) {
 
   const params = useMemo(() => {
     // The types the API knows: with an older one that has no debts, asking for `debts` would be an error.
-    const known = FILTER_TYPES.filter(type => !hiddenTypes(state.allDebts).includes(type.key))
+    const known = FILTER_TYPES.filter(type => !hiddenTypes(state.allDebts, state.lent).includes(type.key))
     const on = known.filter(type => form.types[type.key]).map(type => type.key)
 
     if (on.length === 0) {
@@ -94,7 +108,7 @@ function SearchPanel({ state, setState, goToRecord }) {
       ...(form.from ? { from: form.from } : {}),
       ...(form.to ? { to: form.to } : {}),
     }
-  }, [form, state.allDebts])
+  }, [form, state.allDebts, state.lent])
   // Nothing is asked until something is filled in (a word, a type that is off, a category, an amount or dates).
   const filled = params !== null && Object.keys(params).length > 0
   const key = JSON.stringify(params)
@@ -165,7 +179,7 @@ function SearchPanel({ state, setState, goToRecord }) {
         />
         <Box sx={{ mb: "1rem" }}>
           <Typography variant="caption" color="text.secondary">Type</Typography>
-          <TypeChips types={form.types} onChange={types => setForm(prev => ({ ...prev, types }))} hide={hiddenTypes(state.allDebts)} />
+          <TypeChips types={form.types} onChange={types => setForm(prev => ({ ...prev, types }))} hide={hiddenTypes(state.allDebts, state.lent)} />
         </Box>
         <Autocomplete
           size="small"

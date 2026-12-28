@@ -1,3 +1,9 @@
+/** What the month moved into or out of a source besides what it bills: its transfers, and what arrives from those who owe. */
+export function movedIn(source) {
+  return (source.transfers ?? []).reduce((total, transfer) => total + transfer.signed_amount, 0)
+    + (source.collections ?? []).reduce((total, collection) => total + collection.amount, 0)
+}
+
 /**
  * What a card still owes from earlier periods: what it owed at the close of the previous month, less the transfers of this
  * month (its payments), never below 0. A card in the balance start month has no previous balance (null) and owes nothing.
@@ -13,9 +19,7 @@ export function lastMonthOwed(source) {
     return 0
   }
 
-  const moved = (source.transfers ?? []).reduce((total, transfer) => total + transfer.signed_amount, 0)
-
-  return Math.max(0, -(source.previous_balance + moved))
+  return Math.max(0, -(source.previous_balance + movedIn(source)))
 }
 
 /**

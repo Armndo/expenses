@@ -122,15 +122,20 @@ export function filterSources(sources, filters, { categories = [], rates = {} } 
  * The debts of the month (the column of their own) that pass the filters: the `debts` type, the text (the person too), the category and the
  * amount, like the rows of a group. A debt is in pesos and has no source.
  */
-export function filterDebts(debts, filters, { categories = [], rates = {} } = {}) {
+export function filterDebts(debts, filters, context) {
+  return filterRecords(debts, "debts", "Debts", filters, context)
+}
+
+/** A column of records with no source (the debts, what is owed to the user): the `group` of its type and the `name` the text also finds. */
+export function filterRecords(records, group, name, filters, { categories = [], rates = {} } = {}) {
   if (!filters || !hasFilters(filters)) {
-    return debts
+    return records
   }
 
   const context = { categories: new Map(categories.map(category => [category.id, category])), rates }
   const needles = normalizeText(filters.text).split(/\s+/).filter(Boolean)
 
-  return every({ name: "Debts", currency: "MXN" }, "debts", debts, filters, context, needles)
+  return every({ name, currency: "MXN" }, group, records, filters, context, needles)
 }
 
 /** The smallest and the largest amount in pesos of the month's expenses, recurring ones and instalments (the hints of the amount fields). */
@@ -169,7 +174,7 @@ export function filterCounts(all, shown) {
       for (const group of GROUPS) {
         for (const item of source[group] ?? []) {
           // The rows of every kind of expense are expenses of the same table: one id counts once.
-          set.add(`${TABLE_GROUPS.find(candidate => candidate.key === group).record}-${item.id}`)
+          set.add(`${item.kind ?? TABLE_GROUPS.find(candidate => candidate.key === group).record}-${item.id}`)
         }
       }
     }

@@ -85,7 +85,7 @@ describe("the form of a debt", () => {
   })
 
   it("sends the person without the spaces around it, the amount as a number and nothing for what is empty", () => {
-    expect(debtPayload(form({ person: " Larry " }))).toEqual({ person: "Larry", amount: 15571.35, date: "2026-11-10", description: "rx 9070 xt" })
+    expect(debtPayload(form({ person: " Larry " }))).toEqual({ person: "Larry", amount: 15571.35, date: "2026-11-10", description: "rx 9070 xt", parts: null })
     expect(debtPayload(form({ description: "" }))).toMatchObject({ description: null })
     expect(debtPayload(form({ category_id: 4 }))).not.toHaveProperty("category_id")
   })
@@ -110,8 +110,8 @@ describe("converting an expense into a debt", () => {
   })
 
   it("sends the expense it comes from with what the form says", () => {
-    expect(convertPayload({ ...expense, person: "Larry", amount: "15571.35", date: "2026-11-10", description: "rx 9070 xt", category_id: 4 }))
-      .toEqual({ from_expense_id: 1406, person: "Larry", amount: 15571.35, date: "2026-11-10", description: "rx 9070 xt" })
+    expect(convertPayload({ ...expense, person: "Larry", amount: "15571.35", date: "2026-11-10", description: "rx 9070 xt", parts: null, category_id: 4 }))
+      .toEqual({ from_expense_id: 1406, person: "Larry", amount: 15571.35, date: "2026-11-10", description: "rx 9070 xt", parts: null })
   })
 })
 

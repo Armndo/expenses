@@ -1,7 +1,9 @@
 import { api_url } from "@/env"
+import { selectHint } from "@/components/selectHint"
 import { RecordPreview } from "@/components/RecordPreview/RecordPreview"
-import { EVERY_OPTIONS, activeCategories, activeSources, billingOf, canConvert, canCut, convertPayload, debtOptionLabel, debtsAvailable, expenseError, expensePayload, filterCategories, formatDate, payableDebts, rememberPeriod, scopeOf, scopeQuery, sourceOptionLabel, startOf } from "@/utils/functions"
-import { AttachMoneyTwoTone, CalendarMonthTwoTone, CategoryTwoTone, CreditCardTwoTone, EventRepeatTwoTone, RepeatTwoTone, TextSnippetTwoTone } from "@mui/icons-material"
+import { SharesFields } from "@/components/SharesFields/SharesFields"
+import { EVERY_OPTIONS, activeCategories, activeSources, billingOf, canConvert, canCut, canShare, sharesError, sharesPayload, convertPayload, debtOptionLabel, debtsAvailable, expenseError, expensePayload, filterCategories, formatDate, payableDebts, rememberPeriod, scopeOf, scopeQuery, sourceOptionLabel, startOf } from "@/utils/functions"
+import { AttachMoneyTwoTone, CalendarMonthTwoTone, CategoryTwoTone, CreditCardTwoTone, EventRepeatTwoTone, HandshakeTwoTone, PersonTwoTone, RepeatTwoTone, TextSnippetTwoTone } from "@mui/icons-material"
 import { Autocomplete, Button, Card, CardActions, CardContent, CardHeader, Checkbox, FormControl, FormControlLabel, FormGroup, Box, InputAdornment, InputLabel, MenuItem, Radio, RadioGroup, Select, TextField, ToggleButton, ToggleButtonGroup, Typography } from "@mui/material"
 import axios from "axios"
 import { useNavigate } from "react-router-dom"
@@ -35,8 +37,47 @@ export function ExpensesModal({ state, setState }) {
     }))
   }
 
+  /** Whether the expense of the form can have parts of others, and the records of the ones it has (what was collected of them). */
+  function sharing() {
+    const allowed = Array.isArray(state.lent) && canShare(state.expense, billingOf(state.expense), state.sources.find(source => source.id === state.expense.source_id))
+    const records = (state.lent ?? []).filter(record => state.expense.id && record.expense_id === state.expense.id)
+
+    return { allowed, records, had: (state.expenseOriginal?.shares?.length ?? 0) > 0 }
+  }
+
+  /** What is wrong with the whole form. */
+  function formError() {
+    const { allowed, records } = sharing()
+
+    return expenseError(state.expense) ?? (allowed ? sharesError(state.expense, records) : null)
+  }
+
+  /** The body of the request: the parts go when there are or there were some (an expense that can no longer have them loses them). */
+  function body() {
+    const expense = expensePayload(state.expense)
+    const { allowed, had } = sharing()
+
+    if (expense.category_id === 0) delete expense.category_id
+    if (had || (allowed && state.expense.shares.length > 0)) expense.shares = allowed ? sharesPayload(state.expense) : []
+
+    return expense
+  }
+
+  /** The API refuses to lose what was collected of a part, which the form does not always know. */
+  function failed(err) {
+    setState(prev => ({ ...prev, loading: false }))
+
+    if (err?.status === 401) {
+      localStorage.removeItem("token")
+      navigate("/login")
+      return
+    }
+
+    alert("It could not be saved. If something was collected of a part, that part cannot be removed or lowered.")
+  }
+
   function store() {
-    const error = expenseError(state.expense)
+    const error = formError()
 
     if (error) {
       alert(error)
@@ -44,8 +85,7 @@ export function ExpensesModal({ state, setState }) {
     }
 
     // Without the fields of the form itself, and with only what its way of billing uses (the others are cleared).
-    const expense = expensePayload(state.expense)
-    if (expense.category_id === 0) delete expense.category_id
+    const expense = body()
 
     setState(prev => ({
       ...prev,
@@ -65,18 +105,11 @@ export function ExpensesModal({ state, setState }) {
       rememberPeriod(res?.data?.period)
       window.location.reload()
     })
-    .catch(err => {
-      setState(prev => ({ ...prev, loading: false }))
-
-      if (err?.status === 401) {
-        localStorage.removeItem("token")
-        navigate("/login")
-      }
-    })
+    .catch(failed)
   }
 
   function update() {
-    const error = expenseError(state.expense)
+    const error = formError()
 
     if (error) {
       alert(error)
@@ -84,8 +117,7 @@ export function ExpensesModal({ state, setState }) {
     }
 
     // Without the fields of the form itself, and with only what its way of billing uses (the others are cleared).
-    const expense = expensePayload(state.expense)
-    if (expense.category_id === 0) delete expense.category_id
+    const expense = body()
 
     setState(prev => ({
       ...prev,
@@ -105,14 +137,7 @@ export function ExpensesModal({ state, setState }) {
       rememberPeriod(res?.data?.period)
       window.location.reload()
     })
-    .catch(err => {
-      setState(prev => ({ ...prev, loading: false }))
-
-      if (err?.status === 401) {
-        localStorage.removeItem("token")
-        navigate("/login")
-      }
-    })
+    .catch(failed)
   }
 
   /**
@@ -219,16 +244,17 @@ export function ExpensesModal({ state, setState }) {
   return (
     state.modal && <div className={`expenses-modal show`} onClick={closeModal}>
       <Card elevation={5} sx={{ borderRadius: "1rem" }} onClick={e => e.stopPropagation()}>
-        <CardHeader title={debtMode ? "Convert to Debt" : "Add Expense"} />
+        <CardHeader title={debtMode ? "Convert to Debt" : state.expense?.id ? "Edit Expense" : "Add Expense"} />
         <CardContent>
           <form onSubmit={() => null}>
-            {!debtMode && <FormControl fullWidth>
-              <InputLabel id="select-source" required>Source</InputLabel>
+            {!debtMode && <FormControl fullWidth required>
+              <InputLabel id="select-source" shrink>Source</InputLabel>
               <Select
                 labelId="select-source"
                 required
                 onChange={e => selectSource(+e.target.value)}
                 value={state.expense?.source_id ?? ""}
+                {...selectHint(state.expense?.source_id, "Choose a source")}
                 sx={{ width: "100%", mb: "1rem" }}
                 label="Source"
                 startAdornment={<InputAdornment sx={{ mr: 1 }}>
@@ -240,12 +266,19 @@ export function ExpensesModal({ state, setState }) {
             </FormControl>}
             {debtMode && <Autocomplete
               freeSolo
+              forcePopupIcon
               fullWidth
               sx={{ mb: "1rem" }}
               options={[...new Set((state.allDebts ?? []).map(debt => debt.person))]}
               inputValue={state.expense?.person ?? ""}
               onInputChange={(_, value) => editExpense("expense", "person", value)}
-              renderInput={params => <TextField {...params} required label="Owed to" placeholder="Whom you owe" />}
+              renderInput={params => <TextField
+                {...params}
+                required
+                label="Owed to"
+                placeholder="Whom you owe"
+                slotProps={{ input: { ...params.InputProps, startAdornment: <InputAdornment sx={{ mr: 1 }}><PersonTwoTone /></InputAdornment> } }}
+              />}
             />}
             {following ? <Typography variant="body2" color="text.secondary" sx={{ mb: ".5rem" }}>
               Starts on the charge of <strong>{formatDate(state.expense.occurrence_date)}</strong>
@@ -308,6 +341,7 @@ export function ExpensesModal({ state, setState }) {
             </Box>
             {billing === "instalments" && <TextField
               sx={{ width: "100%", mb: "1rem" }}
+              required
               label="Instalments"
               placeholder={"2"}
               type="number"
@@ -338,7 +372,7 @@ export function ExpensesModal({ state, setState }) {
               </RadioGroup>
             </Box>}
             {billing === "repeats" && <Box sx={{ display: "flex", gap: ".5rem", mb: "1rem" }}>
-              <FormControl sx={{ flex: 1 }}>
+              <FormControl required sx={{ flex: 1 }}>
                 <InputLabel id="select-every">Every</InputLabel>
                 <Select
                   labelId="select-every"
@@ -355,11 +389,13 @@ export function ExpensesModal({ state, setState }) {
               </FormControl>
               {state.expense?.custom_every && <TextField
                 sx={{ flex: 1 }}
+                required
                 label="Months"
+                placeholder={"2"}
                 type="number"
                 value={state.expense?.recurs_every ?? ""}
                 onChange={e => editExpense("expense", "recurs_every", e.target.value)}
-                slotProps={{ htmlInput: { step: 1, min: 1, max: 60 } }}
+                slotProps={{ inputLabel: { shrink: true }, htmlInput: { step: 1, min: 1, max: 60 } }}
               />}
               <TextField
                 sx={{ flex: 1 }}
@@ -400,18 +436,30 @@ export function ExpensesModal({ state, setState }) {
                   }}
                 />}
               />}
-            {payable.length > 0 && <FormControl fullWidth sx={{ mb: "1rem" }}>
-              <InputLabel id="select-debt">Pays debt</InputLabel>
-              <Select
-                labelId="select-debt"
+            {!debtMode && Array.isArray(state.lent) && canShare(state.expense, billing, state.sources.find(source => source.id === state.expense.source_id)) && <SharesFields
+              expense={state.expense}
+              people={state.people}
+              onChange={changes => setState(prev => ({ ...prev, expense: { ...prev.expense, ...changes } }))}
+            />}
+            {/* A payment of a debt cannot be shared: with parts of others there is no debt to choose, so they are not lost. */}
+            {payable.length > 0 && !(sharing().allowed && state.expense.shares?.length > 0) && <Autocomplete
+              fullWidth
+              autoHighlight
+              sx={{ mb: "1rem" }}
+              options={payable}
+              value={payable.find(debt => debt.id === state.expense?.debt_id) ?? null}
+              onChange={(_, debt) => selectDebt(debt?.id ?? null)}
+              getOptionLabel={debtOptionLabel}
+              isOptionEqualToValue={(option, value) => option.id === value.id}
+              renderOption={({ key, ...props }, debt) => <li {...props} key={debt.id}>{debtOptionLabel(debt)}</li>}
+              noOptionsText="No debts"
+              renderInput={params => <TextField
+                {...params}
                 label="Pays debt"
-                value={state.expense?.debt_id ?? ""}
-                onChange={e => selectDebt(e.target.value === "" ? null : +e.target.value)}
-              >
-                <MenuItem value="">None</MenuItem>
-                {payable.map(debt => <MenuItem key={`debt_${debt.id}`} value={debt.id}>{debtOptionLabel(debt)}</MenuItem>)}
-              </Select>
-            </FormControl>}
+                placeholder="Choose a debt"
+                slotProps={{ input: { ...params.InputProps, startAdornment: <InputAdornment sx={{ mr: 1 }}><HandshakeTwoTone /></InputAdornment> } }}
+              />}
+            />}
             <TextField
               sx={{ width: "100%", mb: "1rem" }}
               label="Description"

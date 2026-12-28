@@ -1,4 +1,5 @@
 import { api_url } from "@/env"
+import { selectHint } from "@/components/selectHint"
 import { RecordPreview } from "@/components/RecordPreview/RecordPreview"
 import { activeSources, currencySymbol, lastMonthOwed, numberFormat, rememberPeriod, sourceOptionLabel } from "@/utils/functions"
 import { AttachMoneyTwoTone, CalendarMonthTwoTone, CreditCardTwoTone, TextSnippetTwoTone } from "@mui/icons-material"
@@ -119,13 +120,14 @@ export function TransfersModal({ state, setState }) {
 
   function sourceSelect(field, label, labelId) {
     return (
-      <FormControl fullWidth>
-        <InputLabel id={labelId} required>{label}</InputLabel>
+      <FormControl fullWidth required>
+        <InputLabel id={labelId} shrink>{label}</InputLabel>
         <Select
           labelId={labelId}
           required
           onChange={e => editTransfer(field, +e.target.value)}
           value={state.transfer?.[field] ?? ""}
+          {...selectHint(state.transfer?.[field], "Choose a source")}
           sx={{ width: "100%", mb: "1rem" }}
           label={label}
           startAdornment={<InputAdornment sx={{ mr: 1 }}>

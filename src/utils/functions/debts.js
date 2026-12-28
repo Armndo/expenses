@@ -1,5 +1,6 @@
 import { formatDate } from "./formatDate"
 import { filterDebts } from "./filters"
+import { partsError } from "./lent"
 import { numberFormat } from "./numberFormat"
 import { sortItems } from "./sorting"
 
@@ -39,8 +40,8 @@ export function withDebtPayments(sources) {
 }
 
 /** The types of the filters to leave out while the API has no debts: asking it for `debts` would be an error. */
-export function hiddenTypes(allDebts) {
-  return debtsAvailable(allDebts) ? [] : ["debts"]
+export function hiddenTypes(allDebts, lent = []) {
+  return [...(debtsAvailable(allDebts) ? [] : ["debts"]), ...(Array.isArray(lent) ? [] : ["lent"])]
 }
 
 /** Whether the API knows about debts: it answered `GET /debts` with a list (maybe an empty one). */
@@ -64,7 +65,7 @@ export function debtError(debt) {
     return "Choose a date."
   }
 
-  return null
+  return partsError(debt.parts)
 }
 
 /** What goes to the API to create or edit a debt (a debt is in pesos). */
@@ -74,6 +75,7 @@ export function debtPayload(debt) {
     amount: +debt.amount,
     date: debt.date.slice(0, 10),
     description: debt.description ? debt.description : null,
+    parts: debt.parts ? +debt.parts : null,
   }
 }
 
@@ -105,9 +107,14 @@ export function debtOptionLabel(debt) {
   return [debt.person, debt.description || formatDate(debt.date), `${numberFormat(debt.pending, 2, "$")} left`].join(" · ")
 }
 
-/** The expense that `Pay` opens: new, linked to the debt, with the description `PAGO` and the person; the amount is left empty. */
+/**
+ * The expense that `Pay` opens: new, linked to the debt, with the description `PAGO` and the person. A debt in parts suggests the next one
+ * (`next_part`) with its number (`PAGO Larry 3/6`); without parts the amount is left empty.
+ */
 export function paymentFor(debt) {
-  return { debt_id: debt.id, description: `PAGO ${debt.person}`, amount: null }
+  const part = debt.next_part
+
+  return { debt_id: debt.id, description: part ? `PAGO ${debt.person} ${part.number}/${debt.parts}` : `PAGO ${debt.person}`, amount: part?.amount ?? null }
 }
 
 /**

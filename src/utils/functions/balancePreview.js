@@ -1,4 +1,4 @@
-import { lastMonthOwed } from "./lastMonthPaid"
+import { lastMonthOwed, movedIn } from "./lastMonthPaid"
 import { monthlyShare } from "./monthlyShare"
 import { isCard } from "./sourceKind"
 
@@ -108,7 +108,7 @@ export function previewSource(source, effects) {
   const owed = lastMonthOwed(source)
 
   if (card && owed !== null) {
-    const moved = (source.transfers ?? []).reduce((sum, transfer) => sum + transfer.signed_amount, 0)
+    const moved = movedIn(source)
 
     preview.lastOwed = { before: owed, after: Math.max(0, -((source.previous_balance ?? 0) + total.previous + moved + total.moved)) }
   }

@@ -6,12 +6,13 @@ import { visibleSources } from "./visibleSources"
 
 describe("TABLE_GROUPS", () => {
   it("has the groups of the table in its order, each with the list its source keeps", () => {
-    expect(TABLE_GROUPS.map(group => group.key)).toEqual(["expenses", "recurring", "debts", "instalments", "transfers", "incomes"])
+    expect(TABLE_GROUPS.map(group => group.key)).toEqual(["expenses", "recurring", "debts", "lent", "instalments", "transfers", "incomes"])
   })
 
   it("gives each group the kind of record, the cell class and the colour of its type", () => {
     expect(TABLE_GROUPS.map(group => [group.key, group.record, group.cell])).toEqual([
-      ["expenses", "expense", null], ["recurring", "expense", "recurring"], ["debts", "expense", "debt"], ["instalments", "expense", "instalment"],
+      ["expenses", "expense", null], ["recurring", "expense", "recurring"], ["debts", "expense", "debt"], ["lent", "loan", "lent"],
+      ["instalments", "expense", "instalment"],
       ["transfers", "transfer", "transfer"], ["incomes", "income", "income"],
     ])
     expect(TABLE_GROUPS.find(group => group.key === "expenses").color).toBe("transparent")
@@ -24,7 +25,7 @@ describe("TABLE_GROUPS", () => {
   })
 
   it("says which groups the amount filters apply to: what a record costs, not a movement of money", () => {
-    expect(TABLE_GROUPS.filter(group => group.amount).map(group => group.key)).toEqual(["expenses", "recurring", "debts", "instalments"])
+    expect(TABLE_GROUPS.filter(group => group.amount).map(group => group.key)).toEqual(["expenses", "recurring", "debts", "lent", "instalments"])
   })
 
   it("says what a row shows as its amount", () => {
@@ -40,6 +41,8 @@ describe("TABLE_GROUPS", () => {
 describe("rowGroup", () => {
   it("is the group of a row of the search", () => {
     expect(rowGroup({ type: "income" })).toBe("incomes")
+    expect(rowGroup({ type: "lent" })).toBe("lent")
+    expect(rowGroup({ type: "collection" })).toBe("lent")
     expect(rowGroup({ type: "transfer" })).toBe("transfers")
     expect(rowGroup({ type: "expense", instalments: 6, recurs_every: null })).toBe("instalments")
     expect(rowGroup({ type: "expense", instalments: null, recurs_every: 1 })).toBe("recurring")

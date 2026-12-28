@@ -1,5 +1,5 @@
 import { ExpenseItem } from "@/components"
-import { CHIP_COLORS, currencySymbol, debtTotals, visibleDebts, emptyFilters, hasFilters, isCard, kindLabel, lastMonthCleared, lastMonthOwed, lastMonthPaid, monthlyShare, numberFormat, tableBlocks, visibleSources } from "@/utils/functions"
+import { CHIP_COLORS, currencySymbol, debtTotals, visibleDebts, visibleLent, lentTotals, pendingByPerson, collectPerson, emptyFilters, hasFilters, isCard, kindLabel, lastMonthCleared, lastMonthOwed, lastMonthPaid, monthlyShare, numberFormat, tableBlocks, visibleSources } from "@/utils/functions"
 import { Fragment, useEffect } from "react"
 import { Button, Chip, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Tooltip, Typography } from "@mui/material"
 
@@ -13,6 +13,7 @@ const BALANCE_BG = "#bbdefb"   // the same as the Balance chip of the month summ
 const TRANSFER_BG = "#ffe0b2"   // the same as the transfer rows (td.transfer)
 const RECURRING_BG = CHIP_COLORS.recurring   // the same as the recurring rows (td.recurring)
 const DEBTS_BG = CHIP_COLORS.peopleDebts     // the same as the rows of the expenses that pay a debt (td.debt)
+const LENT_BG = CHIP_COLORS.lent              // the same as the rows of the loans and collections (td.lent)
 
 /** The amounts of a source in the header, left out when they are 0 (to the cent), separated by a dot. */
 // The chips that add up rows stay at the whole month's value; one is dimmed when the filters leave out part of what it adds up, so it is not read
@@ -27,13 +28,16 @@ function sums(source) {
     recurring: (source.recurring ?? []).reduce((a, b) => a + b.amount, 0),
     debts: (source.debts ?? []).reduce((a, b) => a + b.amount, 0),
     instalments: source.instalments.reduce((a, b) => a + monthlyShare(b), 0),
+    // What was lent from it and what arrived from those who owe.
+    lent: (source.lent ?? []).filter(item => item.kind === "loan").reduce((a, b) => a + b.amount, 0),
+    collected: (source.lent ?? []).filter(item => item.kind === "collection").reduce((a, b) => a + b.amount, 0),
     // What the card received in payments this month.
     paid: (source.transfers ?? []).filter(t => t.direction === "in").reduce((a, b) => a + b.signed_amount, 0),
   }
 }
 
 function SourceChips({ source, shown, rates }) {
-  const { cash, recurring, debts, instalments, paid } = sums(source)
+  const { cash, recurring, debts, instalments, lent, collected, paid } = sums(source)
   const now = sums(shown ?? source)
   // A chip is dimmed when what is shown adds up to something else than the whole month.
   const differs = (whole, part) => Math.abs(whole - part) >= 0.005
@@ -47,9 +51,11 @@ function SourceChips({ source, shown, rates }) {
   const chips = [
     { title: "In full", dim: differs(cash, now.cash), sx: { background: "transparent", border: "1px solid #c0c0c0" }, value: cash },
     { title: "Recurring", dim: differs(recurring, now.recurring), sx: { background: RECURRING_BG }, value: recurring },
-    { title: "Debts", dim: differs(debts, now.debts), sx: { background: DEBTS_BG }, value: debts },
+    { title: "Debts", dim: differs(debts, now.debts), sx: { background: CHIP_COLORS.debtPaid }, value: debts },
+    { title: "Lent", dim: differs(lent, now.lent), sx: { background: LENT_BG }, value: lent },
     { title: "Instalments", dim: differs(instalments, now.instalments), sx: { background: "#bdbaff" }, value: instalments },
-    { title: "Total", dim: differs(cash + recurring + debts + instalments, now.cash + now.recurring + now.debts + now.instalments), sx: { background: "#c0c0c0" }, value: cash + recurring + debts + instalments, equivalent: true },
+    { title: "Total", dim: differs(cash + recurring + debts + instalments + lent, now.cash + now.recurring + now.debts + now.instalments + now.lent), sx: { background: "#c0c0c0" }, value: cash + recurring + debts + instalments + lent, equivalent: true },
+    { title: "Collected", dim: differs(collected, now.collected), sx: { background: CHIP_COLORS.collected }, value: collected },
     card && { title: "Paid", dim: differs(paid, now.paid), sx: { background: TRANSFER_BG }, value: paid },
     { title: "Income", dim: differs(sums(source).income, now.income), sx: { background: INCOME_BG }, value: sums(source).income },
     source.balance != null && {
@@ -68,7 +74,7 @@ function SourceChips({ source, shown, rates }) {
   </Fragment>)
 }
 
-export function ExpensesTable({ state, setState, openModal, openIncomeModal, openTransferModal, openDebtModal, payDebt }) {
+export function ExpensesTable({ state, setState, openModal, openIncomeModal, openTransferModal, openDebtModal, payDebt, openLentModal, openCollectModal }) {
   let categories = {}
 
   for (const category of state?.categories ?? []) {
@@ -79,6 +85,10 @@ export function ExpensesTable({ state, setState, openModal, openIncomeModal, ope
   // The debts of the month are a column of their own (a debt has no source), after the sources.
   const debts = visibleDebts(state)
   const debtSums = debtTotals(debts)
+  // What is owed to the user is another column, with who still owes on top (whatever the filters show).
+  const lent = visibleLent(state)
+  const lentSums = lentTotals(lent)
+  const owing = pendingByPerson(state.lent)
 
   // After the search goes to a record, bring it into view.
   useEffect(() => {
@@ -89,10 +99,10 @@ export function ExpensesTable({ state, setState, openModal, openIncomeModal, ope
   // The blocks of rows of the table: one per group of records, or everything as one list when it does not group by type.
   const blocks = tableBlocks(sources, { grouped: state.grouped, sort: state.sort, categories: state.categories })
   // The debts sit on the first rows, those of the first block, which is as tall as the debts if they are more than its rows.
-  blocks[0].height = Math.max(blocks[0].height, debts.length)
+  blocks[0].height = Math.max(blocks[0].height, debts.length, lent.length)
 
   return (
-    sources.length > 0 || debts.length > 0 ?
+    sources.length > 0 || debts.length > 0 || lent.length > 0 ?
     <TableContainer className="expenses-table-container" sx={{ maxHeight: "calc(100vh - 12rem)", overflow: "auto" }}>
       <Table size="small" stickyHeader className="expenses_table">
         <TableHead>
@@ -133,11 +143,30 @@ export function ExpensesTable({ state, setState, openModal, openIncomeModal, ope
                   <Chip size="small" sx={{ background: DEBTS_BG, fontWeight: 400 }} label="Owed to people" />
                 </div>
                 <div className="source-chips">
-                  {[["Total", debtSums.amount, "transparent"], ["Paid", debtSums.paid, "transparent"], ["Left", debtSums.pending, DEBTS_BG]]
+                  {[["Total", debtSums.amount, "transparent"], ["Paid", debtSums.paid, CHIP_COLORS.debtPaid], ["Left", debtSums.pending, DEBTS_BG]]
                     .filter(([, value]) => Math.abs(value) >= 0.005)
                     .map(([title, value, background], index) => <Fragment key={title}>
                       {index > 0 && <span className="chip-dot"> · </span>}
-                      <Tooltip title={title}><Chip size="small" sx={{ background, border: `1px solid ${DEBTS_BG}`, fontWeight: 400 }} label={numberFormat(value, 2, "$")} /></Tooltip>
+                      <Tooltip title={title}><Chip size="small" sx={{ background, border: `1px solid ${title === "Paid" ? CHIP_COLORS.debtPaid : DEBTS_BG}`, fontWeight: 400 }} label={numberFormat(value, 2, "$")} /></Tooltip>
+                    </Fragment>)}
+                </div>
+              </div>
+            </TableCell>}
+            {lent.length > 0 && <TableCell colSpan={state.simple ? 4 : 5} align="center" sx={{ zIndex: 1 }}>
+              <div>
+                <div className="source-title">
+                  <Typography sx={{ fontSize: "1.25rem", fontWeight: "bold" }}>Lent</Typography>
+                  <Chip size="small" sx={{ background: LENT_BG, fontWeight: 400 }} label="Owed to you" />
+                  {owing.map(entry => <Tooltip key={entry.person_id} title={<>Collect from {entry.person}<br />Owed {numberFormat(entry.pending, 2, "$")}</>}>
+                    <Chip size="small" variant="outlined" sx={{ borderColor: "#3d93b8", fontWeight: 400 }} label={entry.person} onClick={() => openCollectModal(collectPerson(entry))} />
+                  </Tooltip>)}
+                </div>
+                <div className="source-chips">
+                  {[["Total", lentSums.amount, "transparent"], ["Collected", lentSums.paid, CHIP_COLORS.collected], ["Left", lentSums.pending, LENT_BG]]
+                    .filter(([, value]) => Math.abs(value) >= 0.005)
+                    .map(([title, value, background], index) => <Fragment key={title}>
+                      {index > 0 && <span className="chip-dot"> · </span>}
+                      <Tooltip title={title}><Chip size="small" sx={{ background, border: `1px solid ${title === "Collected" ? CHIP_COLORS.collected : LENT_BG}`, fontWeight: 400 }} label={numberFormat(value, 2, "$")} /></Tooltip>
                     </Fragment>)}
                 </div>
               </div>
@@ -153,6 +182,9 @@ export function ExpensesTable({ state, setState, openModal, openIncomeModal, ope
               debts={debts}
               openDebtModal={openDebtModal}
               payDebt={payDebt}
+              lent={lent}
+              openLentModal={openLentModal}
+              openCollectModal={openCollectModal}
               state={state}
               setState={setState}
               openModal={openModal}

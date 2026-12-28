@@ -1,4 +1,5 @@
 import { api_url } from "@/env"
+import { selectHint } from "@/components/selectHint"
 import { RecordPreview } from "@/components/RecordPreview/RecordPreview"
 import { incomeSources, rememberPeriod, sourceOptionLabel } from "@/utils/functions"
 import { AttachMoneyTwoTone, CalendarMonthTwoTone, CreditCardTwoTone, TextSnippetTwoTone } from "@mui/icons-material"
@@ -85,13 +86,14 @@ export function IncomesModal({ state, setState }) {
         <CardHeader title={state.income?.id ? "Edit Income" : "Add Income"} />
         <CardContent>
           <form onSubmit={e => e.preventDefault()}>
-            <FormControl fullWidth>
-              <InputLabel id="select-income-source" required>Source</InputLabel>
+            <FormControl fullWidth required>
+              <InputLabel id="select-income-source" shrink>Source</InputLabel>
               <Select
                 labelId="select-income-source"
                 required
                 onChange={e => selectSource(+e.target.value)}
                 value={state.income?.source_id ?? ""}
+                {...selectHint(state.income?.source_id, "Choose a source")}
                 sx={{ width: "100%", mb: "1rem" }}
                 label="Source"
                 startAdornment={<InputAdornment sx={{ mr: 1 }}>

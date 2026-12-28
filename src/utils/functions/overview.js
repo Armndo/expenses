@@ -31,7 +31,7 @@ export function overviewSlices(categories, byAmount) {
 export function overviewBars(categories, byAmount) {
   return categories
     .map(category => ({ ...category, value: valueOf(category, byAmount) }))
-    .filter(item => item.value > 0 || item.expenses_count > 0)
+    .filter(item => item.value !== 0 || item.expenses_count > 0)
     .sort((a, b) => b.value - a.value)
     .map(item => ({ ...item, abs: Math.abs(item.value) }))
 }
@@ -43,7 +43,10 @@ export const CHIP_COLORS = {
   debt: "#ffcdd2",
   instalments: "#bdbaff",
   recurring: "#f0b0d8",       // between the expenses and the instalments in the table
-  peopleDebts: "#ffb74d",     // the debts to people and the expenses that pay them (not `debt`, which is what the cards owe)
+  peopleDebts: "#ffb74d",     // the debts to people: what is owed to them (not `debt`, which is what the cards owe)
+  debtPaid: "#f2d26b",        // what has been paid of them: the rows of those expenses (`td.debt`) and their chips
+  lent: "#a5d5e8",            // what is owed to the user: the loans and its chips
+  collected: "#8fd6c4",       // what arrives from those who owe: its rows (`td.collected`) and its chips
   lastMonthOwed: "#ef9a9a",   // the red of the "Last month owed" chip of a card
   lastMonthPaid: "#c5e1a5",   // the acid green of the "Last month paid" chip of a card
   balance: "#bbdefb",
@@ -55,7 +58,7 @@ export const CHIP_COLORS = {
 const SOURCE_COLORS = ["#90caf9", "#a5d6a7", "#ffcc80", "#ce93d8", "#80cbc4", "#f48fb1", "#e6ee9c", "#b0bec5", "#ffab91", "#9fa8da"]
 
 /** The colours of the split in the Sources tab: credit (like the Credit chip), debit (like the Debit chip) and instalments. */
-export const SPLIT_COLORS = { credit: "#e1bee7", debit: "#d7ccc8", recurring: CHIP_COLORS.recurring, debts: CHIP_COLORS.peopleDebts, instalments: CHIP_COLORS.instalments }
+export const SPLIT_COLORS = { credit: "#e1bee7", debit: "#d7ccc8", recurring: CHIP_COLORS.recurring, debts: CHIP_COLORS.debtPaid, instalments: CHIP_COLORS.instalments, lent: CHIP_COLORS.lent }
 
 /**
  * The month's spending by source, from the `GET /data` sources and the exchange rates, in pesos (a source in another currency
@@ -68,8 +71,8 @@ export function overviewSources(sources, rates) {
   const sum = values => values.reduce((total, value) => total + value, 0)
   const items = []
   const missing = []
-  const split = { credit: 0, debit: 0, recurring: 0, debts: 0, instalments: 0 }
-  const counts = { credit: 0, debit: 0, recurring: 0, debts: 0, instalments: 0 }
+  const split = { credit: 0, debit: 0, recurring: 0, debts: 0, instalments: 0, lent: 0 }
+  const counts = { credit: 0, debit: 0, recurring: 0, debts: 0, instalments: 0, lent: 0 }
 
   sources.forEach((source, index) => {
     const cash = sum(source.expenses.map(expense => expense.amount))
@@ -77,7 +80,9 @@ export function overviewSources(sources, rates) {
     // What the expenses that pay a debt cost (they are spending: the debt itself is not).
     const debts = sum((source.debts ?? []).map(expense => expense.amount))
     const instalments = sum(source.instalments.map(item => monthlyShare(item)))
-    const count = source.expenses.length + (source.recurring ?? []).length + (source.debts ?? []).length + source.instalments.length
+    // What was lent from it is spending too (what is collected is taken off `Spent`, not off a source).
+    const lent = sum((source.loans ?? []).map(loan => loan.amount))
+    const count = source.expenses.length + (source.recurring ?? []).length + (source.debts ?? []).length + source.instalments.length + (source.loans ?? []).length
     const rate = source.currency === "MXN" ? 1 : rates?.[source.currency]
 
     if (count === 0) {
@@ -94,6 +99,8 @@ export function overviewSources(sources, rates) {
     split.recurring += recurring * rate
     split.debts += debts * rate
     split.instalments += instalments * rate
+    split.lent += lent * rate
+    counts.lent += (source.loans ?? []).length
     counts[isCard(source) ? "credit" : "debit"] += source.expenses.length
     counts.recurring += (source.recurring ?? []).length
     counts.debts += (source.debts ?? []).length
@@ -106,15 +113,15 @@ export function overviewSources(sources, rates) {
       color: SOURCE_COLORS[index % SOURCE_COLORS.length],
       disabled: Boolean(source.disabled),
       expenses_count: count,
-      expenses_sum_amount: Math.round((cash + recurring + debts + instalments) * rate * 100) / 100,
+      expenses_sum_amount: Math.round((cash + recurring + debts + instalments + lent) * rate * 100) / 100,
     })
   })
 
-  const total = split.credit + split.debit + split.recurring + split.debts + split.instalments
+  const total = split.credit + split.debit + split.recurring + split.debts + split.instalments + split.lent
   const share = value => total > 0 ? value / total : 0
   const top = [...items].sort((a, b) => b.expenses_sum_amount - a.expenses_sum_amount)[0] ?? null
 
-  const types = [["credit", "Credit", "💳"], ["debit", "Debit", "🏦"], ["recurring", "Recurring", "🔁"], ["debts", "Debts", "🤝"], ["instalments", "Instalments", "📆"]].map(([key, name, alias]) => ({
+  const types = [["credit", "Credit", "💳"], ["debit", "Debit", "🏦"], ["recurring", "Recurring", "🔁"], ["debts", "Debts", "🤝"], ["instalments", "Instalments", "📆"], ["lent", "Lent", "💸"]].map(([key, name, alias]) => ({
     id: key,
     name,
     alias,
@@ -135,6 +142,7 @@ export function overviewSources(sources, rates) {
       recurring: { amount: split.recurring, share: share(split.recurring) },
       debts: { amount: split.debts, share: share(split.debts) },
       instalments: { amount: split.instalments, share: share(split.instalments) },
+      lent: { amount: split.lent, share: share(split.lent) },
     },
   }
 }
@@ -149,6 +157,8 @@ export const EVOLUTION_COLORS = {
   spent: "#757575",
   instalments: "#6a62e8",
   budget: "#2e7d32",
+  pending_debts: "#ef8e00",
+  pending_lent: "#3d93b8",
 }
 
 export const BUDGET_COLORS = { positive: "#2e7d32", negative: "#c62828" }
@@ -297,6 +307,7 @@ export function monthLabel(month) {
  * 1. Spent, every month (it exists before the balance start).
  * 2. Balance and Debit, from the first month with a balance.
  * 3. Instalments and Budget, from the first month with either (the budget appears when it starts).
+ * 4. Debt and Lent (what is owed to people and to the user), from the first month with something; left out while both are always 0.
  * A series with no value at all is left out, and so is a chart with no series. The charts end at the month `upTo`
  * (`YYYY-MM`, the one being shown), with `null` values for the months the history does not reach.
  */
@@ -311,22 +322,27 @@ export function evolutionCharts(months, upTo = null) {
     debit: number(item.cash),
     instalments: number(item.pending_instalments),
     budget: number(item.budget_left),
+    // What is owed each way, only while there is something: a flat line at 0 says nothing.
+    pending_debts: number(item.pending_debts),
+    pending_lent: number(item.pending_lent),
   }))
 
   const definitions = [
     { key: "spent", title: "Spent", series: [["spent", "Spent"]] },
     { key: "balance", title: "Balance and Debit", series: [["balance", "Balance"], ["debit", "Debit"]] },
     { key: "monthly", title: "Instalments and Budget", series: [["instalments", "Instalments"], ["budget", "Budget"]] },
+    { key: "owed", title: "Debt and Lent", series: [["pending_debts", "Debt"], ["pending_lent", "Lent"]], nonZero: true },
   ]
 
-  return definitions.flatMap(({ key, title, series }) => {
-    const present = series.filter(([name]) => rows.some(row => row[name] !== null))
+  return definitions.flatMap(({ key, title, series, nonZero }) => {
+    const has = (row, name) => row[name] !== null && (!nonZero || row[name] !== 0)
+    const present = series.filter(([name]) => rows.some(row => has(row, name)))
 
     if (present.length === 0) {
       return []
     }
 
-    const first = rows.findIndex(row => present.some(([name]) => row[name] !== null))
+    const first = rows.findIndex(row => present.some(([name]) => has(row, name)))
     const data = rows.slice(first).map(row => ({ month: row.month, at: row.at, ...Object.fromEntries(present.map(([name]) => [name, row[name]])) }))
 
     return [{ key, title, series: present.map(([name, label]) => ({ key: name, label, color: EVOLUTION_COLORS[name] })), data }]
