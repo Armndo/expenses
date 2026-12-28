@@ -1,3 +1,17 @@
+## 0.15.0 (2026-12-28)
+
+### Feat
+
+- **lent**: mark paid debts and loans and say why a button is off
+- **lent**: convert an expense into a loan and tidy the expense form
+- **lent**: lend, collect and share what others owe
+
+### Fix
+
+- **lent**: no preview for a collection with nothing to pay
+- **lent**: remember the last account of a loan on its own
+- **lent**: follow the collection date rule and the review findings
+
 ## 0.14.0 (2026-12-27)
 
 ### Feat
