@@ -126,6 +126,10 @@ export function expenseError(expense) {
     return "Write who it is owed to."
   }
 
+  if (billing === "lent" && !`${expense.person ?? ""}`.trim()) {
+    return "Write who owes you."
+  }
+
   if (billing === "repeats") {
     if (expense.recurs_every === null || !Number.isInteger(+expense.recurs_every) || +expense.recurs_every < 1 || +expense.recurs_every > 60) {
       return "Incorrect 'Every' format."

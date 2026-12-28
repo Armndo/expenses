@@ -1,3 +1,4 @@
+import { canConvert } from "./debts"
 import { filterRecords } from "./filters"
 import { formatDate } from "./formatDate"
 import { numberFormat } from "./numberFormat"
@@ -127,6 +128,21 @@ export function lentPayload(loan) {
     category_id: loan.source_id ? (loan.category_id || null) : null,
     parts: loan.parts ? +loan.parts : null,
   }
+}
+
+/**
+ * Whether the expense being edited can be converted into a loan (from what it was before editing): the same plain one that can become a debt,
+ * and not billed next period, which a loan has no way to say. The API refuses the rest.
+ */
+export function canLend(original, source) {
+  return canConvert(original, source) && !original.next
+}
+
+/** What goes to the API to convert the expense of the form into a loan (the person is the one new field). */
+export function convertLoanPayload(expense) {
+  const loan = { ...expense, category_id: expense.category_id || null, parts: null }
+
+  return { from_expense_id: expense.id, ...lentPayload(loan) }
 }
 
 // ---- the form of a collection

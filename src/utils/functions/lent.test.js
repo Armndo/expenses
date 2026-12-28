@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { hiddenTypes, paymentFor } from "./debts"
 import { lastMonthOwed } from "./lastMonthPaid"
-import { collectionPreview, collectedBefore, suggestedAmount, whose, canShare, collectPerson, collectRecord, collectionPayload, equalShare, lentError, lentPayload, lentTotals, ownShare, pendingByPerson, sharesError, sharesPayload, sharesSummary, splitLent, withLent } from "./lent"
+import { canLend, convertLoanPayload, collectionPreview, collectedBefore, suggestedAmount, whose, canShare, collectPerson, collectRecord, collectionPayload, equalShare, lentError, lentPayload, lentTotals, ownShare, pendingByPerson, sharesError, sharesPayload, sharesSummary, splitLent, withLent } from "./lent"
 import { evolutionCharts, overviewBars, overviewSources } from "./overview"
 import { expensePayload } from "./recurring"
 
@@ -205,5 +205,18 @@ describe("a collection only pays what is dated up to it", () => {
     expect(whose({ person: "Al", description: "Alcohol" })).toBe("Al · Alcohol")
     expect(whose({ person: "Larry", description: "PAGO Larry 1/3" })).toBe("PAGO Larry 1/3")
     expect(whose({ person: "Ana", description: null })).toBe("Ana")
+  })
+})
+
+describe("converting an expense into a loan", () => {
+  const original = { id: 4, amount: 900, instalments: null, recurs_every: null, next: false }
+
+  it("is only for a plain one that bills in its own period", () => {
+    expect([{}, { next: true }, { instalments: 3 }, { debt_id: 1 }, { shares: [{}] }].map(patch => canLend({ ...original, ...patch }))).toEqual([true, false, false, false, false])
+  })
+
+  it("sends what the form says and who owes it", () => {
+    expect(convertLoanPayload({ ...original, person: " Ana ", date: "2026-10-10", source_id: 2, category_id: 0, description: "" }))
+      .toEqual({ from_expense_id: 4, person: "Ana", amount: 900, date: "2026-10-10", description: null, source_id: 2, category_id: null, parts: null })
   })
 })

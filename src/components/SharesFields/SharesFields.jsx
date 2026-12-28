@@ -1,7 +1,15 @@
 /* eslint-disable react/prop-types -- the project has no PropTypes */
-import { formShares, numberFormat, ownShare } from "@/utils/functions"
+import { CHIP_COLORS, formShares, numberFormat, ownShare } from "@/utils/functions"
 import { AttachMoneyTwoTone, PersonTwoTone } from "@mui/icons-material"
-import { Autocomplete, Box, Button, Checkbox, FormControlLabel, InputAdornment, TextField, Typography } from "@mui/material"
+import { Autocomplete, Box, Chip, InputAdornment, TextField, Typography } from "@mui/material"
+
+/** A chip with the border of the loans and, when on, their colour in the background. */
+const chip = on => ({
+  fontSize: "13px",
+  border: `1px solid ${CHIP_COLORS.lent}`,
+  backgroundColor: on ? CHIP_COLORS.lent : "transparent",
+  "&.MuiChip-clickable:hover": { backgroundColor: on ? CHIP_COLORS.lent : `${CHIP_COLORS.lent}40` },
+})
 
 /** The parts of others in the form of an expense: whose and how much, or split equally among them and the user. */
 export function SharesFields({ expense, people, onChange }) {
@@ -12,9 +20,22 @@ export function SharesFields({ expense, people, onChange }) {
     onChange({ shares: rows.map((row, i) => i === index ? { ...row, [field]: value } : row) })
   }
 
-  return <Box sx={{ mb: "1rem" }}>
-    <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>Others&apos; share</Typography>
-    {formShares(expense).map((row, index) => <Box key={index} sx={{ display: "flex", gap: ".5rem", mt: ".5rem", alignItems: "center" }}>
+  function split() {
+    onChange({ split: !expense.split, shares: expense.split ? formShares(expense) : rows })
+  }
+
+  // Closer to the category, above, than the fields are to each other: half of the margin of that one is taken back.
+  return <Box sx={{ mt: "-.5rem", mb: "1rem" }}>
+    {/* A row of chips, like how it bills: in the colour of the loans, since these parts are owed to the user. */}
+    <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: ".5rem .75rem" }}>
+      <Typography color="text.secondary" sx={{ fontSize: "13px" }}>Others&apos; share</Typography>
+      <Box sx={{ display: "flex", gap: ".5rem" }}>
+        <Chip label="+ Person" size="small" variant="outlined" sx={chip(false)} onClick={() => onChange({ shares: [...rows, { person: "", amount: null }] })} />
+        {rows.length > 0 && <Chip label="Split equally" size="small" variant="outlined" aria-pressed={!!expense.split} sx={chip(!!expense.split)} onClick={split} />}
+      </Box>
+      {rows.length > 0 && <Typography color="text.secondary" sx={{ fontSize: "13px", ml: "auto" }}>Your part {numberFormat(ownShare(expense), 2, "$")}</Typography>}
+    </Box>
+    {formShares(expense).map((row, index) => <Box key={index} sx={{ display: "flex", gap: ".5rem", mt: index ? "1rem" : ".5rem", alignItems: "center" }}>
       <Autocomplete
         freeSolo
         forcePopupIcon
@@ -43,17 +64,7 @@ export function SharesFields({ expense, people, onChange }) {
         onChange={e => edit(index, "amount", e.target.value)}
         slotProps={{ input: { startAdornment: <InputAdornment sx={{ mr: 1 }}><AttachMoneyTwoTone /></InputAdornment> }, htmlInput: { step: 0.01, min: 0 } }}
       />
-      <Button size="small" color="error" aria-label="Remove this part" sx={{ minWidth: 0 }} onClick={() => onChange({ shares: rows.filter((_, i) => i !== index) })}>✕</Button>
+      <Chip label="✕" size="small" color="error" aria-label="Remove this part" sx={{ fontSize: "13px", fontWeight: 700 }} onClick={() => onChange({ shares: rows.filter((_, i) => i !== index) })} />
     </Box>)}
-    <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: ".75rem", mt: ".5rem" }}>
-      <Button size="small" variant="outlined" color="secondary" onClick={() => onChange({ shares: [...rows, { person: "", amount: null }] })}>Add person</Button>
-      {rows.length > 0 && <>
-        <FormControlLabel
-          control={<Checkbox size="small" checked={!!expense.split} onChange={e => onChange({ split: e.target.checked, shares: e.target.checked ? rows : formShares(expense) })} />}
-          label={<Typography variant="body2">Split equally</Typography>}
-        />
-        <Typography variant="body2" color="text.secondary">Your part {numberFormat(ownShare(expense), 2, "$")}</Typography>
-      </>}
-    </Box>
   </Box>
 }

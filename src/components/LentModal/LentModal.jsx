@@ -108,7 +108,7 @@ export function LentModal({ state, setState }) {
     send("post", `/lent/${loan.id}/forgive`, {})
   }
 
-  const title = share ? `${loan.person}'s part` : loan.id ? "Edit Lent" : "Add Lent"
+  const title = share ? `${loan.person}'s part` : loan.id ? "Edit Loan" : "Add Loan"
 
   return (
     <div className="expenses-modal show" onClick={close}>

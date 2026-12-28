@@ -2,11 +2,14 @@ import { api_url } from "@/env"
 import { selectHint } from "@/components/selectHint"
 import { RecordPreview } from "@/components/RecordPreview/RecordPreview"
 import { SharesFields } from "@/components/SharesFields/SharesFields"
-import { EVERY_OPTIONS, activeCategories, activeSources, billingOf, canConvert, canCut, canShare, collectedBefore, debtPeople, sharesError, sharesPayload, convertPayload, debtOptionLabel, debtsAvailable, expenseError, expensePayload, filterCategories, formatDate, payableDebts, rememberPeriod, scopeOf, scopeQuery, sourceOptionLabel, startOf } from "@/utils/functions"
+import { CHIP_COLORS, EVERY_OPTIONS, activeCategories, activeSources, billingOf, canConvert, canCut, canLend, canShare, convertLoanPayload, collectedBefore, debtPeople, sharesError, sharesPayload, convertPayload, debtOptionLabel, debtsAvailable, expenseError, expensePayload, filterCategories, formatDate, payableDebts, rememberPeriod, scopeOf, scopeQuery, sourceOptionLabel, startOf } from "@/utils/functions"
 import { AttachMoneyTwoTone, CalendarMonthTwoTone, CategoryTwoTone, CreditCardTwoTone, EventRepeatTwoTone, HandshakeTwoTone, PersonTwoTone, RepeatTwoTone, TextSnippetTwoTone } from "@mui/icons-material"
-import { Autocomplete, Button, Card, CardActions, CardContent, CardHeader, Checkbox, FormControl, FormControlLabel, FormGroup, Box, InputAdornment, InputLabel, MenuItem, Radio, RadioGroup, Select, TextField, ToggleButton, ToggleButtonGroup, Typography } from "@mui/material"
+import { Autocomplete, Button, Card, CardActions, CardContent, CardHeader, Checkbox, Chip, FormControl, FormControlLabel, FormGroup, Box, InputAdornment, InputLabel, MenuItem, Radio, RadioGroup, Select, TextField, Typography } from "@mui/material"
 import axios from "axios"
 import { useNavigate } from "react-router-dom"
+
+/** The label of a row of chips. */
+const rowLabel = { fontSize: "13px" }
 
 export function ExpensesModal({ state, setState }) {
   const navigate = useNavigate()
@@ -185,6 +188,36 @@ export function ExpensesModal({ state, setState }) {
     })
   }
 
+  /** Converts the expense that is being edited into a loan: it keeps leaving its account and counting in `Spent`, and now it can be collected. */
+  function lend() {
+    const error = expenseError(state.expense)
+
+    if (error) {
+      alert(error)
+      return
+    }
+
+    if (!confirm("This expense becomes a loan: it still leaves its account and counts in Spent, and you can collect it. Continue?")) {
+      return
+    }
+
+    setState(prev => ({ ...prev, loading: true }))
+
+    axios.post(`${api_url}/lent`, convertLoanPayload(state.expense), { headers: { Authorization: `Bearer ${localStorage.getItem("token")}` } })
+    .then(() => window.location.reload())
+    .catch(err => {
+      setState(prev => ({ ...prev, loading: false }))
+
+      if (err?.status === 401) {
+        localStorage.removeItem("token")
+        navigate("/login")
+        return
+      }
+
+      alert("It could not be converted into a loan. An expense that is shared, billed next period, in instalments or repeated, or that pays a debt, cannot be converted.")
+    })
+  }
+
   /** The debt this expense pays (`null` for none). */
   function selectDebt(value) {
     setState(prev => ({ ...prev, expense: { ...prev.expense, debt_id: value } }))
@@ -203,6 +236,29 @@ export function ExpensesModal({ state, setState }) {
         custom_every: mode === "repeats" ? !!prev.expense.custom_every : false,
       },
     }))
+  }
+
+  /**
+   * One chip of a choice of how the expense bills: only one is on. With `again`, touching the one that is on goes back to it. With `color`, its
+   * border has it and, when on, its background too.
+   */
+  function billingChip(mode, label, again = null, color = null) {
+    const chosen = billing === mode
+    const tint = color && {
+      border: `1px solid ${color}`,
+      backgroundColor: chosen ? color : "transparent",
+      "&.MuiChip-clickable:hover": { backgroundColor: chosen ? color : `${color}40` },
+    }
+
+    return <Chip
+      role="radio"
+      aria-checked={chosen}
+      label={label}
+      size="small"
+      sx={{ fontSize: "13px", ...tint }}
+      variant={chosen ? "filled" : "outlined"}
+      onClick={() => chosen ? again && setBilling(again) : setBilling(mode)}
+    />
   }
 
   /** The options of "Every" (month, 3 months, 6 months, year) or "Other", which shows a number of months of its own. */
@@ -246,16 +302,24 @@ export function ExpensesModal({ state, setState }) {
   // Editing a charge of a rule: it can cut (this and the following) or change all of it; the first charge has nothing before it to keep.
   const cuts = !!state.expense?.id && canCut(state.expense) && billing === "repeats"
   const following = scopeOf(state.expense ?? {}) === "following"
-  // Becoming a debt: only an expense that is saved and plain, in pesos and that does not pay a debt (`canConvert`), and with an API that has debts.
+  // Converting, into a debt or a loan: only an expense that is saved and plain (`canConvert`, from what it was), and while the form still says
+  // so: a repetition, instalments, a debt it pays or parts of others that are being added would be lost.
   const debtMode = billing === "debt"
-  const convertible = debtsAvailable(state.allDebts) && !(state.expense?.shares?.length > 0) && canConvert(state.expenseOriginal, state.sources?.find(source => source.id === state.expenseOriginal?.source_id))
+  const lentMode = billing === "lent"
+  const formSource = state.sources?.find(source => source.id === state.expense?.source_id)
+  const originalSource = state.sources?.find(source => source.id === state.expenseOriginal?.source_id)
+  const plain = debtMode || lentMode || (billing === "one" && !state.expense?.debt_id && !(state.expense?.shares?.length > 0))
+  const convertible = plain && debtsAvailable(state.allDebts) && canConvert(state.expenseOriginal, originalSource)
+  // A loan keeps its account, in pesos, and has no way to say it bills next period.
+  const lendable = plain && Array.isArray(state.lent) && canLend(state.expenseOriginal, originalSource)
+    && !state.expense?.next && (formSource?.currency ?? "MXN") === "MXN"
   // The debts a plain expense can pay.
   const payable = debtsAvailable(state.allDebts) && billing === "one" ? payableDebts(state.allDebts, state.expense?.debt_id ?? null) : []
 
   return (
     state.modal && <div className={`expenses-modal show`} onClick={closeModal}>
       <Card elevation={5} sx={{ borderRadius: "1rem" }} onClick={e => e.stopPropagation()}>
-        <CardHeader title={debtMode ? "Convert to Debt" : state.expense?.id ? "Edit Expense" : "Add Expense"} />
+        <CardHeader title={debtMode ? "Convert to Debt" : lentMode ? "Convert to Loan" : state.expense?.id ? "Edit Expense" : "Add Expense"} />
         <CardContent>
           <form onSubmit={() => null}>
             {!debtMode && <FormControl fullWidth required>
@@ -272,7 +336,7 @@ export function ExpensesModal({ state, setState }) {
                   <CreditCardTwoTone />
                 </InputAdornment>}
               >
-                {activeSources(state.sources, state.expense?.source_id).map(source => <MenuItem key={`source_${source.id}`} value={source.id}>{sourceOptionLabel(source)}</MenuItem>)}
+                {activeSources(state.sources, state.expense?.source_id).filter(source => !lentMode || (source.currency ?? "MXN") === "MXN").map(source => <MenuItem key={`source_${source.id}`} value={source.id}>{sourceOptionLabel(source)}</MenuItem>)}
               </Select>
             </FormControl>}
             {debtMode && <Autocomplete
@@ -291,11 +355,27 @@ export function ExpensesModal({ state, setState }) {
                 slotProps={{ input: { ...params.InputProps, startAdornment: <InputAdornment sx={{ mr: 1 }}><PersonTwoTone /></InputAdornment> } }}
               />}
             />}
+            {lentMode && <Autocomplete
+              freeSolo
+              forcePopupIcon
+              fullWidth
+              sx={{ mb: "1rem" }}
+              options={debtPeople(state.people, state.allDebts)}
+              inputValue={state.expense?.person ?? ""}
+              onInputChange={(_, value) => editExpense("expense", "person", value)}
+              renderInput={params => <TextField
+                {...params}
+                required
+                label="Lent to"
+                placeholder="Who owes you"
+                slotProps={{ input: { ...params.InputProps, startAdornment: <InputAdornment sx={{ mr: 1 }}><PersonTwoTone /></InputAdornment> } }}
+              />}
+            />}
             {following ? <Typography variant="body2" color="text.secondary" sx={{ mb: ".5rem" }}>
               Starts on the charge of <strong>{formatDate(state.expense.occurrence_date)}</strong>
             </Typography> : <TextField
-              // In the debt mode there is no "Billed next period?" under it to give the amount some air.
-              sx={{ width: "100%", mb: debtMode ? "1rem" : 0 }}
+              // When converting there is no "Billed next period?" under it to give the amount some air.
+              sx={{ width: "100%", mb: debtMode || lentMode ? "1rem" : 0 }}
               required
               type="date"
               label={billing === "repeats" ? "First charge" : "Date"}
@@ -310,7 +390,7 @@ export function ExpensesModal({ state, setState }) {
                 }
               }}
             />}
-            {!debtMode && <FormGroup sx={{ float: "right" }}>
+            {!debtMode && !lentMode && <FormGroup sx={{ float: "right" }}>
               <FormControlLabel
                 control={<Checkbox
                   onChange={e => editExpense("expense", "next", e.target.checked)}
@@ -324,7 +404,7 @@ export function ExpensesModal({ state, setState }) {
             </FormGroup>}
             <TextField
               required
-              sx={{ width: "100%", mb: "1rem" }}
+              sx={{ width: "100%" }}
               label={billing === "repeats" ? "Amount per charge" : "Amount"}
               type="number"
               placeholder={"0.01"}
@@ -341,14 +421,24 @@ export function ExpensesModal({ state, setState }) {
                 }
               }}
             />
-            <Box sx={{ mb: "1rem" }}>
-              <Typography variant="caption" color="text.secondary">How it bills</Typography>
-              <ToggleButtonGroup exclusive fullWidth size="small" value={billing} onChange={(_, mode) => mode && setBilling(mode)} sx={{ mt: ".25rem" }}>
-                <ToggleButton value="one">One payment</ToggleButton>
-                <ToggleButton value="instalments">Instalments</ToggleButton>
-                <ToggleButton value="repeats">Repeats</ToggleButton>
-                {convertible && <ToggleButton value="debt">Debt</ToggleButton>}
-              </ToggleButtonGroup>
+            {/* The rows of chips, with the same space between them as with what is above and below. */}
+            <Box sx={{ my: ".5rem", display: "flex", flexDirection: "column", gap: ".5rem" }}>
+              <Box sx={{ display: "flex", alignItems: "center", gap: ".75rem" }}>
+                <Typography color="text.secondary" sx={rowLabel}>How it bills</Typography>
+                <Box role="radiogroup" aria-label="How it bills" sx={{ display: "flex", flexWrap: "wrap", gap: ".5rem" }}>
+                  {billingChip("one", "Once")}
+                  {billingChip("instalments", "Instalments", null, CHIP_COLORS.instalments)}
+                  {billingChip("repeats", "Repeats", null, CHIP_COLORS.recurring)}
+                </Box>
+              </Box>
+              {(convertible || lendable) && <Box sx={{ display: "flex", alignItems: "center", gap: ".75rem" }}>
+                <Typography color="text.secondary" sx={rowLabel}>Convert to</Typography>
+                {/* Touching the chosen one again goes back to the expense. */}
+                <Box role="radiogroup" aria-label="Convert to" sx={{ display: "flex", gap: ".5rem" }}>
+                  {convertible && billingChip("debt", "Debt", "one", CHIP_COLORS.peopleDebts)}
+                  {lendable && billingChip("lent", "Loan", "one", CHIP_COLORS.lent)}
+                </Box>
+              </Box>}
             </Box>
             {billing === "instalments" && <TextField
               sx={{ width: "100%", mb: "1rem" }}
@@ -417,7 +507,8 @@ export function ExpensesModal({ state, setState }) {
                 slotProps={{ inputLabel: { shrink: true }, htmlInput: { min: startOf(state.expense ?? {}) ?? undefined } }}
               />
             </Box>}
-            {!debtMode && <RecordPreview state={state} kind="expense" />}
+            {/* Becoming a loan moves no money, so there is nothing to preview. */}
+            {!debtMode && !lentMode && <RecordPreview state={state} kind="expense" />}
             {/* A debt has no category: converting does not keep it. */}
             {!debtMode && <Autocomplete
                 fullWidth
@@ -472,7 +563,7 @@ export function ExpensesModal({ state, setState }) {
               />}
             />}
             <TextField
-              sx={{ width: "100%", mb: "1rem" }}
+              sx={{ width: "100%" }}
               label="Description"
               multiline
               rows={4}
@@ -493,7 +584,7 @@ export function ExpensesModal({ state, setState }) {
           </form>
         </CardContent>
         <CardActions sx={{ p: "1rem" }}>
-          <Button color="success" type="button" variant="contained" onClick={() => debtMode ? convert() : state.expense?.id ? update() : store()}>{debtMode ? "convert to debt" : state.expense?.id ? "update" : "save"}</Button>
+          <Button color="success" type="button" variant="contained" onClick={() => debtMode ? convert() : lentMode ? lend() : state.expense?.id ? update() : store()}>{debtMode ? "convert to debt" : lentMode ? "convert to loan" : state.expense?.id ? "update" : "save"}</Button>
           <Button color="error" type="button" variant="contained"  onClick={closeModal}>Close</Button>
         </CardActions>
       </Card>
