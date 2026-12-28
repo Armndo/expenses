@@ -1,3 +1,9 @@
+## 0.14.0 (2026-12-27)
+
+### Feat
+
+- **table**: group or ungroup the rows and read the new /data
+
 ## 0.13.0 (2026-12-14)
 
 ### Feat
