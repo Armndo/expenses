@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { canConvert, convertPayload, debtError, debtOptionLabel, debtPayload, debtPreview, debtTotals, debtsAvailable, hiddenTypes, payableDebts, paymentFor, splitDebts, visibleDebts, withDebtPayments } from "./debts"
+import { canConvert, convertPayload, debtError, debtOptionLabel, debtPayload, debtPreview, debtTotals, debtsAvailable, expenseTitle, hiddenTypes, payableDebts, paymentFor, splitDebts, visibleDebts, withDebtPayments } from "./debts"
 import { emptyFilters } from "./filters"
 
 const debt = { id: 1, person: "Larry", amount: 15571.35, date: "2026-11-10", paid: 2495.23, pending: 13076.12 }
@@ -200,5 +200,19 @@ describe("debtPreview", () => {
     expect(debtPreview(debts, { debt_id: 2, amount: "0" }, null)).toBeNull()
     expect(debtPreview(debts, { debt_id: 99, amount: "100" }, null)).toBeNull()
     expect(debtPreview(null, { debt_id: 2, amount: "100" }, null)).toBeNull()
+  })
+})
+
+describe("expenseTitle", () => {
+  it("says what saving will do", () => {
+    expect(expenseTitle({}, null)).toBe("Add Expense")
+    expect(expenseTitle({ debt_id: 4 }, null)).toBe("Add Payment")
+    expect(expenseTitle({ id: 1 }, { id: 1 })).toBe("Edit Expense")
+    expect(expenseTitle({ id: 1, debt_id: 4 }, { id: 1 })).toBe("Convert to Payment")
+    expect(expenseTitle({ id: 1, debt_id: 5 }, { id: 1, debt_id: 4 })).toBe("Edit Payment")
+    expect(expenseTitle({ id: 1, debt_id: null }, { id: 1, debt_id: 4 })).toBe("Convert to Expense")
+    expect(expenseTitle({ id: 1, debt_id: 4, billing: "instalments" }, { id: 1, debt_id: 4 })).toBe("Convert to Expense")
+    expect(expenseTitle({ id: 1, debt_id: 4, billing: "repeats" }, { id: 1, debt_id: 4 })).toBe("Convert to Expense")
+    expect(expenseTitle({ debt_id: 4, billing: "repeats" }, null)).toBe("Add Expense")
   })
 })

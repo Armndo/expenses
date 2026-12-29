@@ -1,6 +1,6 @@
 /* eslint-disable react/prop-types -- the project has no PropTypes; `state` is the one big object of MainView */
 import { api_url } from "@/env"
-import { billingOf, chargesIn, collectionPreview, currencySymbol, debtPreview, everyText, expenseDelta, numberFormat, periodText, previewBudget, previewRecords, previewSource, recordEffect } from "@/utils/functions"
+import { billingOf, chargesIn, collectionPreview, currencySymbol, debtPreview, everyText, expenseDelta, isCard, numberFormat, periodText, previewBudget, previewRecords, previewSource, recordEffect } from "@/utils/functions"
 import { Box, Typography } from "@mui/material"
 import axios from "axios"
 import { useEffect, useState } from "react"
@@ -84,7 +84,7 @@ function Line({ children, color }) {
  * name goes first only when more than one source is shown (`named`; with just one it is the one chosen in the form), and the billing
  * month closes the first line (`billsIn`). With `current`, a source that does not change still says what it has, with no arrow.
  */
-function SourceLines({ preview, named, billsIn, current }) {
+function SourceLines({ preview, named, billsIn, verb, current }) {
   const changes = Math.abs(preview.change) >= 0.005
   const label = preview.card ? "to pay" : "balance"
   const bad = !preview.card && preview.after < 0
@@ -93,10 +93,10 @@ function SourceLines({ preview, named, billsIn, current }) {
 
   return <>
     {(changes || current) && <Line color={bad ? RED : settled && changes ? GREEN : undefined}>
-      {text(label)} {changes ? <>{money(preview.before, preview.currency)} → <strong>{money(preview.after, preview.currency)}</strong></> : <strong>{money(preview.before, preview.currency)}</strong>}{billsIn && <>, bills in <strong>{billsIn}</strong></>}
+      {text(label)} {changes ? <>{money(preview.before, preview.currency)} → <strong>{money(preview.after, preview.currency)}</strong></> : <strong>{money(preview.before, preview.currency)}</strong>}{billsIn && <>, {verb} in <strong>{billsIn}</strong></>}
     </Line>}
     {preview.lastOwed && Math.abs(preview.lastOwed.before - preview.lastOwed.after) >= 0.005 && <Line color={preview.lastOwed.after <= 0.005 ? GREEN : undefined}>
-      {text("last month due")} {money(preview.lastOwed.before, preview.currency)} → <strong>{money(preview.lastOwed.after, preview.currency)}</strong>{Math.abs(preview.change) < 0.005 && billsIn && <>, bills in <strong>{billsIn}</strong></>}
+      {text("last month due")} {money(preview.lastOwed.before, preview.currency)} → <strong>{money(preview.lastOwed.after, preview.currency)}</strong>{Math.abs(preview.change) < 0.005 && billsIn && <>, {verb} in <strong>{billsIn}</strong></>}
     </Line>}
   </>
 }
@@ -131,14 +131,20 @@ export function RecordPreview({ state, kind }) {
   const calendar = isTransfer || kind === "collection"
   // A loan that was `Already lent` has no source: it moved nothing.
   const old = original?.source_id || isTransfer ? original : null
-  const info = usePeriod(calendar ? null : record)
-  const oldInfo = usePeriod(calendar || !old ? null : old)
+  const sources = state.sources
+  const find = id => sources.find(source => source.id === id)
+  // An income of a debit account counts in the month of its date too, so it is not asked; only an old one on a card goes by the cutoff.
+  const onCard = value => !!find(value?.source_id) && isCard(find(value.source_id))
+  const dated = kind === "income" && !onCard(record) && !(old && onCard(old))
+  const dateMonth = value => /^\d{4}-\d{2}-\d{2}/.test(value?.date ?? "") ? { period: value.date.slice(0, 7), last: null } : null
+  const asked = usePeriod(calendar || dated ? null : record)
+  const oldAsked = usePeriod(calendar || dated || !old ? null : old)
+  const info = dated ? dateMonth(record) : asked
+  const oldInfo = dated && old ? dateMonth(old) : oldAsked
   // The signed amount a source gets from a record, per period.
   const signed = value => kind === "expense" ? expenseDelta(value) : kind === "loan" ? -value.amount : +value.amount
   const now = new Date()
   const shown = state.date ? state.date.slice(0, 7) : `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`
-  const sources = state.sources
-  const find = id => sources.find(source => source.id === id)
   const amount = +record?.amount
   const hasAmount = Number.isFinite(amount) && amount !== 0 && record?.amount !== "" && record?.amount !== null
 
@@ -234,16 +240,17 @@ export function RecordPreview({ state, kind }) {
   }
 
   // A transfer says what its sources have as soon as they are chosen (the origin first), before there is an amount.
-  const chosen = isTransfer ? [record?.from_source_id, record?.to_source_id].filter(id => find(id)) : []
+  // So does an income of a debit account.
+  const chosen = (isTransfer ? [record?.from_source_id, record?.to_source_id] : dated ? [record?.source_id] : []).filter(id => find(id))
   const effects = hasAmount ? effectsBySource(entries, shown) : new Map()
-  const previews = ready || calendar
+  const previews = ready || calendar || dated
     ? [...new Set([...chosen, ...effects.keys()])].map(id => previewSource(find(id), effects.get(id) ?? [])).filter(Boolean)
     : []
   // Any other source that changed by nothing is not shown (an edit that keeps the amount, or a record that falls after the month on screen).
   const shownPreviews = previews.filter(preview => chosen.includes(preview.id) || (hasAmount && (Math.abs(preview.change) >= 0.005 || (preview.lastOwed && Math.abs(preview.lastOwed.before - preview.lastOwed.after) >= 0.005))))
   const every = calendar ? null : everyOf(record)
   // A recurring expense says how often it repeats and until when: `November 2026, every month until April 2027`.
-  const billsIn = !calendar && info
+  const billsIn = !calendar && !dated && info
     ? (every ? `${periodText(info.period, null, MONTHS)}, every ${everyText(every)}${info.last ? ` until ${periodText(info.last, null, MONTHS)}` : ""}` : periodText(info.period, info.last, MONTHS))
     : null
 
@@ -256,12 +263,14 @@ export function RecordPreview({ state, kind }) {
 
   const named = isTransfer || shownPreviews.length > 1
   const doesNotChange = applies ? ", it does not change this month" : ""
+  // Money that arrives is not billed.
+  const verb = kind === "income" ? "counts" : "bills"
 
   return <Box className="record-preview" sx={{ mb: ".75rem" }}>
     {/* The billing month closes the first line of numbers; with no numbers (no amount yet, or it falls after the month on screen) it is a line of its own. */}
-    {billsIn && shownPreviews.length === 0 && <Line>Bills in <strong>{billsIn}</strong>{doesNotChange}</Line>}
+    {billsIn && shownPreviews.length === 0 && <Line>{verb === "counts" ? "Counts" : "Bills"} in <strong>{billsIn}</strong>{doesNotChange}</Line>}
     {!billsIn && hasAmount && applies && <Line>Applies from <strong>{periodText(applies, null, MONTHS)}</strong>{doesNotChange}</Line>}
-    {shownPreviews.map((preview, index) => <SourceLines key={preview.id} preview={preview} named={named} billsIn={index === 0 ? billsIn : null} current={chosen.includes(preview.id)} />)}
+    {shownPreviews.map((preview, index) => <SourceLines key={preview.id} preview={preview} named={named} billsIn={index === 0 ? billsIn : null} verb={verb} current={chosen.includes(preview.id)} />)}
     {budget && <Line color={budget.after < 0 ? RED : undefined}>Budget {money(budget.before, "MXN")} → <strong>{money(budget.after, "MXN")}</strong></Line>}
     {debtLine && <Line color={debtLine.after <= 0.005 ? GREEN : undefined}>Debt {debtLine.person} {money(debtLine.before, "MXN")} → <strong>{money(debtLine.after, "MXN")}</strong></Line>}
   </Box>

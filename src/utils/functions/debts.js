@@ -1,3 +1,4 @@
+import { billingOf } from "./recurring"
 import { formatDate } from "./formatDate"
 import { filterDebts } from "./filters"
 import { partsError } from "./lent"
@@ -166,4 +167,23 @@ export function visibleDebts(state) {
   last = { debts: state.debts, filters: state.filters, sort: state.sort, categories: state.categories, result }
 
   return result
+}
+
+/**
+ * The title of the form of an expense says what saving will do: `original` is the saved expense (`null` for a new one), and an
+ * expense that pays a debt is a payment.
+ */
+export function expenseTitle(expense, original) {
+  // Instalments and a repetition cannot pay a debt: the link is not sent (`expensePayload`), so it is no payment any more.
+  const pays = !!expense?.debt_id && billingOf(expense) === "one"
+
+  if (!expense?.id) {
+    return pays ? "Add Payment" : "Add Expense"
+  }
+
+  if (!!original?.debt_id === pays) {
+    return pays ? "Edit Payment" : "Edit Expense"
+  }
+
+  return pays ? "Convert to Payment" : "Convert to Expense"
 }

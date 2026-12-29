@@ -3,7 +3,7 @@ import { AmountField, CategoryField, DateField, DescriptionField, PersonField, S
 import { FormModal } from "@/components/FormModal/FormModal"
 import { RecordPreview } from "@/components/RecordPreview/RecordPreview"
 import { SharesFields } from "@/components/SharesFields/SharesFields"
-import { CHIP_COLORS, EVERY_OPTIONS, activeCategories, activeSources, billingOf, canConvert, canCut, canLend, canShare, convertLoanPayload, collectedBefore, debtPeople, sharesError, sharesPayload, convertPayload, debtOptionLabel, debtsAvailable, expenseError, expensePayload, formatDate, payableDebts, rememberPeriod, scopeOf, scopeQuery, startOf } from "@/utils/functions"
+import { CHIP_COLORS, EVERY_OPTIONS, activeCategories, activeSources, billingOf, canConvert, canCut, canLend, canShare, convertLoanPayload, collectedBefore, debtPeople, sharesError, sharesPayload, convertPayload, debtOptionLabel, expenseTitle, debtsAvailable, expenseError, expensePayload, formatDate, payableDebts, rememberPeriod, scopeOf, scopeQuery, startOf } from "@/utils/functions"
 import { EventRepeatTwoTone, HandshakeTwoTone, RepeatTwoTone } from "@mui/icons-material"
 import { Autocomplete, Checkbox, Chip, FormControl, FormControlLabel, FormGroup, Box, InputAdornment, InputLabel, MenuItem, Radio, RadioGroup, Select, TextField, Typography } from "@mui/material"
 import axios from "axios"
@@ -319,7 +319,7 @@ export function ExpensesModal({ state, setState }) {
 
   return (
     state.modal && <FormModal
-      title={debtMode ? "Convert to Debt" : lentMode ? "Convert to Loan" : state.expense?.id ? "Edit Expense" : "Add Expense"}
+      title={debtMode ? "Convert to Debt" : lentMode ? "Convert to Loan" : expenseTitle(state.expense, state.expenseOriginal)}
       save={debtMode ? "convert to debt" : lentMode ? "convert to loan" : state.expense?.id ? "update" : "save"}
       onSave={() => debtMode ? convert() : lentMode ? lend() : state.expense?.id ? update() : store()}
       onClose={closeModal}

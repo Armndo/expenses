@@ -17,7 +17,7 @@ export { EVERY_OPTIONS, billingOf, canCut, deleteQuery, everyText, expenseError,
 export { DEFAULT_SORT, SORT_OPTIONS, sortItems, sortSources } from "./sorting"
 export { tableBlocks } from "./tableBlocks"
 export { filterCategories, normalizeText } from "./search"
-export { canConvert, debtPeople, convertPayload, debtError, debtOptionLabel, debtPayload, debtPreview, debtTotals, debtsAvailable, hiddenTypes, paymentFor, payableDebts, splitDebts, visibleDebts, withDebtPayments } from "./debts"
+export { canConvert, debtPeople, convertPayload, debtError, debtOptionLabel, debtPayload, debtPreview, debtTotals, debtsAvailable, expenseTitle, hiddenTypes, paymentFor, payableDebts, splitDebts, visibleDebts, withDebtPayments } from "./debts"
 export { TABLE_GROUPS, rowGroup } from "./groups"
 export { canLend, collectedInFull, convertLoanPayload, canShare, collectedBefore, suggestedAmount, whose, collectPerson, collectRecord, collectionError, collectionPayload, collectionPreview, equalShare, formShares, freeNames, lentError, lentPayload, lentTotals, ownShare, partsError, pendingByPerson, sharesError, sharesPayload, sharesSummary, splitLent, visibleLent, withLent } from "./lent"
 export { FILTER_TYPES, activeFilterCount, emptyFilters, filterBounds, filterCounts, filterDebts, filterSources, hasFilters, loadTypes, saveTypes } from "./filters"
