@@ -1,9 +1,9 @@
 import { api_url } from "@/env"
-import { selectHint } from "@/components/selectHint"
+import { AmountField, DateField, DescriptionField, SourceSelect } from "@/components/FormFields/FormFields"
+import { FormModal } from "@/components/FormModal/FormModal"
 import { RecordPreview } from "@/components/RecordPreview/RecordPreview"
-import { incomeSources, rememberPeriod, sourceOptionLabel } from "@/utils/functions"
-import { AttachMoneyTwoTone, CalendarMonthTwoTone, CreditCardTwoTone, TextSnippetTwoTone } from "@mui/icons-material"
-import { Button, Card, CardActions, CardContent, CardHeader, Checkbox, FormControl, FormControlLabel, InputAdornment, InputLabel, MenuItem, Select, TextField, Typography } from "@mui/material"
+import { incomeSources, rememberPeriod } from "@/utils/functions"
+import { Checkbox, FormControlLabel, Typography } from "@mui/material"
 import axios from "axios"
 import { useNavigate } from "react-router-dom"
 
@@ -81,63 +81,21 @@ export function IncomesModal({ state, setState }) {
   }
 
   return (
-    state.incomeModal && <div className="expenses-modal show" onClick={closeModal}>
-      <Card elevation={5} sx={{ borderRadius: "1rem" }} onClick={e => e.stopPropagation()}>
-        <CardHeader title={state.income?.id ? "Edit Income" : "Add Income"} />
-        <CardContent>
+    state.incomeModal && <FormModal
+      title={state.income?.id ? "Edit Income" : "Add Income"}
+      save={state.income?.id ? "update" : "save"}
+      onSave={save}
+      onClose={closeModal}
+    >
           <form onSubmit={e => e.preventDefault()}>
-            <FormControl fullWidth required>
-              <InputLabel id="select-income-source" shrink>Source</InputLabel>
-              <Select
-                labelId="select-income-source"
-                required
-                onChange={e => selectSource(+e.target.value)}
-                value={state.income?.source_id ?? ""}
-                {...selectHint(state.income?.source_id, "Choose a source")}
-                sx={{ width: "100%", mb: "1rem" }}
-                label="Source"
-                startAdornment={<InputAdornment sx={{ mr: 1 }}>
-                  <CreditCardTwoTone />
-                </InputAdornment>}
-              >
-                {incomeSources(state.sources, state.income?.source_id).map(source => <MenuItem key={`income_source_${source.id}`} value={source.id}>{sourceOptionLabel(source)}</MenuItem>)}
-              </Select>
-            </FormControl>
-            <TextField
-              sx={{ width: "100%", mb: "1rem" }}
-              required
-              type="date"
-              label="Date"
-              id="income-modal-date"
-              value={state.income?.date ?? ""}
-              onChange={e => editIncome("date", e.target.value)}
-              slotProps={{
-                input: {
-                  endAdornment: <InputAdornment sx={{ ml: 1, cursor: "pointer" }} onClick={() => document.querySelector("#income-modal-date").showPicker()}>
-                    <CalendarMonthTwoTone />
-                  </InputAdornment>
-                }
-              }}
+            <SourceSelect
+              labelId="select-income-source"
+              value={state.income?.source_id}
+              sources={incomeSources(state.sources, state.income?.source_id)}
+              onChange={value => selectSource(+value)}
             />
-            <TextField
-              required
-              sx={{ width: "100%", mb: "1rem" }}
-              label="Amount"
-              type="number"
-              placeholder={"0.01"}
-              value={state.income?.amount ?? ""}
-              onChange={e => editIncome("amount", e.target.value)}
-              slotProps={{
-                input: {
-                  startAdornment: <InputAdornment sx={{ mr: 1 }}>
-                    <AttachMoneyTwoTone />
-                  </InputAdornment>
-                },
-                htmlInput: {
-                  step: 0.01,
-                }
-              }}
-            />
+            <DateField id="income-modal-date" value={state.income?.date} onChange={value => editIncome("date", value)} />
+            <AmountField value={state.income?.amount} onChange={value => editIncome("amount", value)} />
             <RecordPreview state={state} kind="income" />
             <FormControlLabel
               control={<Checkbox
@@ -151,32 +109,8 @@ export function IncomesModal({ state, setState }) {
                 <Typography variant="caption" sx={{ display: "block", lineHeight: 1.3, color: "text.secondary" }}>Salary, opening balance, loan repayment, etc.</Typography>
               </>}
               sx={{ width: "100%", mr: 0, mb: "1rem", alignItems: "flex-start" }} />
-            <TextField
-              sx={{ width: "100%" }}
-              label="Description"
-              multiline
-              rows={4}
-              value={state.income?.description ?? ""}
-              onChange={e => editIncome("description", e.target.value)}
-              placeholder="Describe your income..."
-              slotProps={{
-                input: {
-                  startAdornment: <InputAdornment sx={{ mr: 1 }}>
-                    <TextSnippetTwoTone />
-                  </InputAdornment>,
-                  sx: {
-                    alignItems: "flex-start"
-                  }
-                }
-              }}
-            />
+            <DescriptionField placeholder="Describe your income..." value={state.income?.description} onChange={value => editIncome("description", value)} />
           </form>
-        </CardContent>
-        <CardActions sx={{ p: "1rem" }}>
-          <Button color="success" type="button" variant="contained" onClick={save}>{state.income?.id ? "update" : "save"}</Button>
-          <Button color="error" type="button" variant="contained" onClick={closeModal}>Close</Button>
-        </CardActions>
-      </Card>
-    </div>
+    </FormModal>
   )
 }

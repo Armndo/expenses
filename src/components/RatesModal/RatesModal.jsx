@@ -1,6 +1,7 @@
 import { api_url } from "@/env"
+import { FormModal } from "@/components/FormModal/FormModal"
 import { AttachMoneyTwoTone } from "@mui/icons-material"
-import { Button, Card, CardActions, CardContent, CardHeader, InputAdornment, TextField } from "@mui/material"
+import { InputAdornment, TextField } from "@mui/material"
 import axios from "axios"
 import { useNavigate } from "react-router-dom"
 
@@ -39,10 +40,13 @@ export function RatesModal({ state, setState }) {
   }
 
   return (
-    state.rateModal && <div className="expenses-modal show" onClick={closeModal}>
-      <Card elevation={5} sx={{ borderRadius: "1rem" }} onClick={e => e.stopPropagation()}>
-        <CardHeader title={`Exchange rate ${state.rate?.currency ?? ""}`} subheader="Pesos for one unit; it values every amount of that currency." />
-        <CardContent>
+    state.rateModal && <FormModal
+      title={`Exchange rate ${state.rate?.currency ?? ""}`}
+      subheader="Pesos for one unit; it values every amount of that currency."
+      save="save"
+      onSave={save}
+      onClose={closeModal}
+    >
           <form onSubmit={e => { e.preventDefault(); save() }}>
             <TextField
               required
@@ -65,12 +69,6 @@ export function RatesModal({ state, setState }) {
               }}
             />
           </form>
-        </CardContent>
-        <CardActions sx={{ p: "1rem" }}>
-          <Button color="success" type="button" variant="contained" onClick={save}>save</Button>
-          <Button color="error" type="button" variant="contained" onClick={closeModal}>Close</Button>
-        </CardActions>
-      </Card>
-    </div>
+    </FormModal>
   )
 }

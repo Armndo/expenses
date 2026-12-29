@@ -1,5 +1,5 @@
 /* eslint-disable react/prop-types -- the project has no PropTypes */
-import { CHIP_COLORS, formShares, numberFormat, ownShare } from "@/utils/functions"
+import { CHIP_COLORS, formShares, freeNames, numberFormat, ownShare } from "@/utils/functions"
 import { AttachMoneyTwoTone, PersonTwoTone } from "@mui/icons-material"
 import { Autocomplete, Box, Chip, InputAdornment, TextField, Typography } from "@mui/material"
 
@@ -25,7 +25,8 @@ export function SharesFields({ expense, people, onChange }) {
   }
 
   // Closer to the category, above, than the fields are to each other: half of the margin of that one is taken back.
-  return <Box sx={{ mt: "-.5rem", mb: "1rem" }}>
+  // Under it, 16px after a row of a person and 12px after the chips alone.
+  return <Box sx={{ mt: "-.5rem", mb: rows.length > 0 ? "1rem" : ".75rem" }}>
     {/* A row of chips, like how it bills: in the colour of the loans, since these parts are owed to the user. */}
     <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: ".5rem .75rem" }}>
       <Typography color="text.secondary" sx={{ fontSize: "13px" }}>Others&apos; share</Typography>
@@ -35,13 +36,13 @@ export function SharesFields({ expense, people, onChange }) {
       </Box>
       {rows.length > 0 && <Typography color="text.secondary" sx={{ fontSize: "13px", ml: "auto" }}>Your part {numberFormat(ownShare(expense), 2, "$")}</Typography>}
     </Box>
-    {formShares(expense).map((row, index) => <Box key={index} sx={{ display: "flex", gap: ".5rem", mt: index ? "1rem" : ".5rem", alignItems: "center" }}>
+    {formShares(expense).map((row, index) => <Box key={index} sx={{ display: "flex", gap: ".5rem", mt: index ? "1rem" : ".75rem", alignItems: "center" }}>
       <Autocomplete
         freeSolo
         forcePopupIcon
         size="small"
         sx={{ flex: 2 }}
-        options={names}
+        options={freeNames(names, rows, index)}
         inputValue={rows[index].person ?? ""}
         onInputChange={(_, value) => edit(index, "person", value)}
         renderInput={params => <TextField

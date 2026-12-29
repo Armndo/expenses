@@ -1,10 +1,11 @@
 import { api_url } from "@/env"
-import { selectHint } from "@/components/selectHint"
+import { AmountField, CategoryField, DateField, DescriptionField, PersonField, SourceSelect } from "@/components/FormFields/FormFields"
+import { FormModal } from "@/components/FormModal/FormModal"
 import { RecordPreview } from "@/components/RecordPreview/RecordPreview"
 import { SharesFields } from "@/components/SharesFields/SharesFields"
-import { CHIP_COLORS, EVERY_OPTIONS, activeCategories, activeSources, billingOf, canConvert, canCut, canLend, canShare, convertLoanPayload, collectedBefore, debtPeople, sharesError, sharesPayload, convertPayload, debtOptionLabel, debtsAvailable, expenseError, expensePayload, filterCategories, formatDate, payableDebts, rememberPeriod, scopeOf, scopeQuery, sourceOptionLabel, startOf } from "@/utils/functions"
-import { AttachMoneyTwoTone, CalendarMonthTwoTone, CategoryTwoTone, CreditCardTwoTone, EventRepeatTwoTone, HandshakeTwoTone, PersonTwoTone, RepeatTwoTone, TextSnippetTwoTone } from "@mui/icons-material"
-import { Autocomplete, Button, Card, CardActions, CardContent, CardHeader, Checkbox, Chip, FormControl, FormControlLabel, FormGroup, Box, InputAdornment, InputLabel, MenuItem, Radio, RadioGroup, Select, TextField, Typography } from "@mui/material"
+import { CHIP_COLORS, EVERY_OPTIONS, activeCategories, activeSources, billingOf, canConvert, canCut, canLend, canShare, convertLoanPayload, collectedBefore, debtPeople, sharesError, sharesPayload, convertPayload, debtOptionLabel, debtsAvailable, expenseError, expensePayload, formatDate, payableDebts, rememberPeriod, scopeOf, scopeQuery, startOf } from "@/utils/functions"
+import { EventRepeatTwoTone, HandshakeTwoTone, RepeatTwoTone } from "@mui/icons-material"
+import { Autocomplete, Checkbox, Chip, FormControl, FormControlLabel, FormGroup, Box, InputAdornment, InputLabel, MenuItem, Radio, RadioGroup, Select, TextField, Typography } from "@mui/material"
 import axios from "axios"
 import { useNavigate } from "react-router-dom"
 
@@ -317,78 +318,35 @@ export function ExpensesModal({ state, setState }) {
   const payable = debtsAvailable(state.allDebts) && billing === "one" ? payableDebts(state.allDebts, state.expense?.debt_id ?? null) : []
 
   return (
-    state.modal && <div className={`expenses-modal show`} onClick={closeModal}>
-      <Card elevation={5} sx={{ borderRadius: "1rem" }} onClick={e => e.stopPropagation()}>
-        <CardHeader title={debtMode ? "Convert to Debt" : lentMode ? "Convert to Loan" : state.expense?.id ? "Edit Expense" : "Add Expense"} />
-        <CardContent>
+    state.modal && <FormModal
+      title={debtMode ? "Convert to Debt" : lentMode ? "Convert to Loan" : state.expense?.id ? "Edit Expense" : "Add Expense"}
+      save={debtMode ? "convert to debt" : lentMode ? "convert to loan" : state.expense?.id ? "update" : "save"}
+      onSave={() => debtMode ? convert() : lentMode ? lend() : state.expense?.id ? update() : store()}
+      onClose={closeModal}
+    >
           <form onSubmit={() => null}>
-            {!debtMode && <FormControl fullWidth required>
-              <InputLabel id="select-source" shrink>Source</InputLabel>
-              <Select
-                labelId="select-source"
-                required
-                onChange={e => selectSource(+e.target.value)}
-                value={state.expense?.source_id ?? ""}
-                {...selectHint(state.expense?.source_id, "Choose a source")}
-                sx={{ width: "100%", mb: "1rem" }}
-                label="Source"
-                startAdornment={<InputAdornment sx={{ mr: 1 }}>
-                  <CreditCardTwoTone />
-                </InputAdornment>}
-              >
-                {activeSources(state.sources, state.expense?.source_id).filter(source => !lentMode || (source.currency ?? "MXN") === "MXN").map(source => <MenuItem key={`source_${source.id}`} value={source.id}>{sourceOptionLabel(source)}</MenuItem>)}
-              </Select>
-            </FormControl>}
-            {debtMode && <Autocomplete
-              freeSolo
-              forcePopupIcon
-              fullWidth
-              sx={{ mb: "1rem" }}
-              options={debtPeople(state.people, state.allDebts)}
-              inputValue={state.expense?.person ?? ""}
-              onInputChange={(_, value) => editExpense("expense", "person", value)}
-              renderInput={params => <TextField
-                {...params}
-                required
-                label="Owed to"
-                placeholder="Whom you owe"
-                slotProps={{ input: { ...params.InputProps, startAdornment: <InputAdornment sx={{ mr: 1 }}><PersonTwoTone /></InputAdornment> } }}
-              />}
+            {!debtMode && <SourceSelect
+              labelId="select-source"
+              value={state.expense?.source_id}
+              sources={activeSources(state.sources, state.expense?.source_id).filter(source => !lentMode || (source.currency ?? "MXN") === "MXN")}
+              onChange={value => selectSource(+value)}
             />}
-            {lentMode && <Autocomplete
-              freeSolo
-              forcePopupIcon
-              fullWidth
-              sx={{ mb: "1rem" }}
-              options={debtPeople(state.people, state.allDebts)}
-              inputValue={state.expense?.person ?? ""}
-              onInputChange={(_, value) => editExpense("expense", "person", value)}
-              renderInput={params => <TextField
-                {...params}
-                required
-                label="Lent to"
-                placeholder="Who owes you"
-                slotProps={{ input: { ...params.InputProps, startAdornment: <InputAdornment sx={{ mr: 1 }}><PersonTwoTone /></InputAdornment> } }}
-              />}
+            {(debtMode || lentMode) && <PersonField
+              label={debtMode ? "Owed to" : "Lent to"}
+              placeholder={debtMode ? "Whom you owe" : "Who owes you"}
+              people={debtPeople(state.people, state.allDebts)}
+              value={state.expense?.person}
+              onChange={name => editExpense("expense", "person", name)}
             />}
             {following ? <Typography variant="body2" color="text.secondary" sx={{ mb: ".5rem" }}>
               Starts on the charge of <strong>{formatDate(state.expense.occurrence_date)}</strong>
-            </Typography> : <TextField
-              // When converting there is no "Billed next period?" under it to give the amount some air.
-              sx={{ width: "100%", mb: debtMode || lentMode ? "1rem" : 0 }}
-              required
-              type="date"
-              label={billing === "repeats" ? "First charge" : "Date"}
+            </Typography> : <DateField
               id="modal-date"
-              value={state.expense?.date ?? ""}
-              onChange={e => editExpense("expense", "date", e.target.value)}
-              slotProps={{
-                input: {
-                  endAdornment: <InputAdornment sx={{ ml: 1, cursor: "pointer" }} onClick={() => document.querySelector("#modal-date").showPicker()}>
-                    <CalendarMonthTwoTone/>
-                  </InputAdornment>
-                }
-              }}
+              label={billing === "repeats" ? "First charge" : "Date"}
+              value={state.expense?.date}
+              onChange={value => editExpense("expense", "date", value)}
+              // When converting there is no "Billed next period?" under it to give the amount some air.
+              sx={{ mb: debtMode || lentMode ? "1rem" : 0 }}
             />}
             {!debtMode && !lentMode && <FormGroup sx={{ float: "right" }}>
               <FormControlLabel
@@ -402,27 +360,14 @@ export function ExpensesModal({ state, setState }) {
                 labelPlacement="start"
                 sx={{ mr: 0, "& .MuiFormControlLabel-label": { fontSize: ".75rem" }}} />
             </FormGroup>}
-            <TextField
-              required
-              sx={{ width: "100%" }}
+            <AmountField
               label={billing === "repeats" ? "Amount per charge" : "Amount"}
-              type="number"
-              placeholder={"0.01"}
-              value={state.expense?.amount ?? ""}
-              onChange={e => editExpense("expense", "amount", e.target.value)}
-              slotProps={{
-                input: {
-                  startAdornment: <InputAdornment sx={{ mr: 1 }}>
-                    <AttachMoneyTwoTone />
-                  </InputAdornment>
-                },
-                htmlInput: {
-                  step: 0.01,
-                }
-              }}
+              value={state.expense?.amount}
+              onChange={value => editExpense("expense", "amount", value)}
+              sx={{ mb: 0 }}
             />
-            {/* The rows of chips, with the same space between them as with what is above and below. */}
-            <Box sx={{ my: ".5rem", display: "flex", flexDirection: "column", gap: ".5rem" }}>
+            {/* The rows of chips: 8px between them and with what is above; under them 12px before a field and 8px before text (`MainView.css`). */}
+            <Box sx={{ mt: ".5rem", mb: ".75rem", display: "flex", flexDirection: "column", gap: ".5rem" }}>
               <Box sx={{ display: "flex", alignItems: "center", gap: ".75rem" }}>
                 <Typography color="text.secondary" sx={rowLabel}>How it bills</Typography>
                 <Box role="radiogroup" aria-label="How it bills" sx={{ display: "flex", flexWrap: "wrap", gap: ".5rem" }}>
@@ -461,7 +406,7 @@ export function ExpensesModal({ state, setState }) {
                 }
               }}
             />}
-            {cuts && <Box sx={{ mb: "1rem" }}>
+            {cuts && <Box className="apply-to" sx={{ mb: "1rem" }}>
               <Typography variant="caption" color="text.secondary">Apply to</Typography>
               <RadioGroup value={following ? "following" : "all"} onChange={e => setScope(e.target.value)}>
                 <FormControlLabel value="following" control={<Radio size="small" />} label={<>
@@ -510,34 +455,11 @@ export function ExpensesModal({ state, setState }) {
             {/* Becoming a loan moves no money, so there is nothing to preview. */}
             {!debtMode && !lentMode && <RecordPreview state={state} kind="expense" />}
             {/* A debt has no category: converting does not keep it. */}
-            {!debtMode && <Autocomplete
-                fullWidth
-                autoHighlight
-                sx={{ mb: "1rem" }}
-                options={activeCategories(state.categories, state.expense?.category_id)}
-                value={activeCategories(state.categories, state.expense?.category_id).find(category => category.id === state.expense?.category_id) ?? null}
-                onChange={(_, category) => selectCategory(category ? category.id : 0)}
-                getOptionLabel={category => `${category.alias ?? ""} ${category.name}`.trim()}
-                isOptionEqualToValue={(option, value) => option.id === value.id}
-                filterOptions={(options, { inputValue }) => filterCategories(options, inputValue)}
-                noOptionsText="No categories"
-                renderInput={params => <TextField
-                  {...params}
-                  label="Category"
-                  placeholder="Search a category"
-                  slotProps={{
-                    input: {
-                      ...params.InputProps,
-                      startAdornment: <>
-                        <InputAdornment sx={{ mr: 1 }}>
-                          <CategoryTwoTone />
-                        </InputAdornment>
-                        {params.InputProps.startAdornment}
-                      </>
-                    },
-                  }}
-                />}
-              />}
+            {!debtMode && <CategoryField
+              categories={activeCategories(state.categories, state.expense?.category_id)}
+              value={state.expense?.category_id}
+              onChange={category => selectCategory(category ? category.id : 0)}
+            />}
             {!debtMode && Array.isArray(state.lent) && canShare(state.expense, billing, state.sources.find(source => source.id === state.expense.source_id)) && <SharesFields
               expense={state.expense}
               people={state.people}
@@ -562,32 +484,12 @@ export function ExpensesModal({ state, setState }) {
                 slotProps={{ input: { ...params.InputProps, startAdornment: <InputAdornment sx={{ mr: 1 }}><HandshakeTwoTone /></InputAdornment> } }}
               />}
             />}
-            <TextField
-              sx={{ width: "100%" }}
-              label="Description"
-              multiline
-              rows={4}
-              value={state.expense?.description ?? ""}
-              onChange={e => editExpense("expense", "description", e.target.value)}
+            <DescriptionField
               placeholder="Describe your expense..."
-              slotProps={{
-                input: {
-                  startAdornment: <InputAdornment sx={{ mr: 1 }}>
-                    <TextSnippetTwoTone />
-                  </InputAdornment>,
-                  sx: {
-                    alignItems: "flex-start"
-                  }
-                }
-              }}
+              value={state.expense?.description}
+              onChange={value => editExpense("expense", "description", value)}
             />
           </form>
-        </CardContent>
-        <CardActions sx={{ p: "1rem" }}>
-          <Button color="success" type="button" variant="contained" onClick={() => debtMode ? convert() : lentMode ? lend() : state.expense?.id ? update() : store()}>{debtMode ? "convert to debt" : lentMode ? "convert to loan" : state.expense?.id ? "update" : "save"}</Button>
-          <Button color="error" type="button" variant="contained"  onClick={closeModal}>Close</Button>
-        </CardActions>
-      </Card>
-    </div>
+    </FormModal>
   )
 }

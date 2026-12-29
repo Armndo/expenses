@@ -301,6 +301,13 @@ export function formShares(expense) {
   return expense.split ? rows.map(row => ({ ...row, amount: share })) : rows
 }
 
+/** The people the row `index` can choose: those of `names` that no other row has, whatever the case. */
+export function freeNames(names, rows, index) {
+  const taken = new Set(rows.filter((_, i) => i !== index).map(row => `${row.person ?? ""}`.trim().toLowerCase()))
+
+  return names.filter(name => !taken.has(name.trim().toLowerCase()))
+}
+
 /** What the form says of the user: the expense less the parts of the others. */
 export function ownShare(expense) {
   return cents((+expense.amount || 0) - formShares(expense).reduce((total, row) => total + (+row.amount || 0), 0))

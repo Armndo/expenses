@@ -489,13 +489,17 @@ export function ManageModal({ state, setState, reload }) {
         onChange={e => setForm(prev => ({ ...prev, cutoff: e.target.value }))}
         slotProps={{ inputLabel: { shrink: true }, htmlInput: { min: 0, max: 27, step: 1 } }}
       />}
-      <Select
-        sx={{ width: "100%" }}
-        value={form.currency}
-        onChange={e => setForm(prev => ({ ...prev, currency: e.target.value }))}
-      >
-        {CURRENCIES.map(currency => <MenuItem key={currency} value={currency}>{currency}</MenuItem>)}
-      </Select>
+      <FormControl fullWidth>
+        <InputLabel id="select-currency">Currency</InputLabel>
+        <Select
+          labelId="select-currency"
+          label="Currency"
+          value={form.currency}
+          onChange={e => setForm(prev => ({ ...prev, currency: e.target.value }))}
+        >
+          {CURRENCIES.map(currency => <MenuItem key={currency} value={currency}>{currency}</MenuItem>)}
+        </Select>
+      </FormControl>
     </form>
   }
 

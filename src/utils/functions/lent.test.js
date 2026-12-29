@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { hiddenTypes, paymentFor } from "./debts"
 import { lastMonthOwed } from "./lastMonthPaid"
-import { collectedInFull, canLend, convertLoanPayload, collectionPreview, collectedBefore, suggestedAmount, whose, canShare, collectPerson, collectRecord, collectionPayload, equalShare, lentError, lentPayload, lentTotals, ownShare, pendingByPerson, sharesError, sharesPayload, sharesSummary, splitLent, withLent } from "./lent"
+import { collectedInFull, canLend, convertLoanPayload, collectionPreview, collectedBefore, suggestedAmount, whose, canShare, freeNames, collectPerson, collectRecord, collectionPayload, equalShare, lentError, lentPayload, lentTotals, ownShare, pendingByPerson, sharesError, sharesPayload, sharesSummary, splitLent, withLent } from "./lent"
 import { evolutionCharts, overviewBars, overviewSources } from "./overview"
 import { expensePayload } from "./recurring"
 
@@ -227,5 +227,15 @@ describe("collectedInFull", () => {
     expect(collectedInFull({ amount: 100, paid: 40, pending: 60 })).toBe(false)
     expect(collectedInFull({ amount: 100, paid: 40, pending: 0, forgiven: 60 })).toBe(false)
     expect(collectedInFull({ amount: 100 })).toBe(false)
+  })
+})
+
+describe("freeNames", () => {
+  const names = ["Ana", "Beto", "Caro"]
+  const rows = [{ person: "ana " }, { person: "Beto" }, { person: "" }]
+
+  it("leaves out who another row has, not who this one has", () => {
+    expect(freeNames(names, rows, 0)).toEqual(["Ana", "Caro"])
+    expect(freeNames(names, rows, 2)).toEqual(["Caro"])
   })
 })

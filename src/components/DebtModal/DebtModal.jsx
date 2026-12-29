@@ -1,8 +1,8 @@
 /* eslint-disable react/prop-types -- the project has no PropTypes; `state` is the one big object of MainView */
 import { api_url } from "@/env"
+import { AmountField, DateField, DescriptionField, PartsField, PersonField } from "@/components/FormFields/FormFields"
+import { FormModal } from "@/components/FormModal/FormModal"
 import { debtError, debtPayload, debtPeople, rememberPeriod } from "@/utils/functions"
-import { AttachMoneyTwoTone, CalendarMonthTwoTone, EventRepeatTwoTone, PersonTwoTone, TextSnippetTwoTone } from "@mui/icons-material"
-import { Autocomplete, Button, Card, CardActions, CardContent, CardHeader, InputAdornment, TextField } from "@mui/material"
 import axios from "axios"
 import { useNavigate } from "react-router-dom"
 
@@ -57,97 +57,20 @@ export function DebtModal({ state, setState }) {
   }
 
   return (
-    state.debtModal && <div className={`expenses-modal show`} onClick={close}>
-      <Card elevation={5} sx={{ borderRadius: "1rem" }} onClick={e => e.stopPropagation()}>
-        <CardHeader title={debt?.id ? "Edit Debt" : "Add Debt"} subheader="What you owe to someone for something they paid for you." />
-        <CardContent>
-          <form onSubmit={() => null}>
-            <Autocomplete
-              freeSolo
-              forcePopupIcon
-              fullWidth
-              sx={{ mb: "1rem" }}
-              options={people}
-              inputValue={debt?.person ?? ""}
-              onInputChange={(_, value) => edit("person", value)}
-              renderInput={params => <TextField
-                {...params}
-                required
-                label="Person"
-                placeholder="Whom you owe"
-                slotProps={{
-                  input: {
-                    ...params.InputProps,
-                    startAdornment: <>
-                      <InputAdornment sx={{ mr: 1 }}>
-                        <PersonTwoTone />
-                      </InputAdornment>
-                      {params.InputProps.startAdornment}
-                    </>
-                  },
-                }}
-              />}
-            />
-            <TextField
-              required
-              sx={{ width: "100%", mb: "1rem" }}
-              label="Amount"
-              type="number"
-              placeholder={"0.01"}
-              value={debt?.amount ?? ""}
-              onChange={e => edit("amount", e.target.value)}
-              slotProps={{
-                input: { startAdornment: <InputAdornment sx={{ mr: 1 }}><AttachMoneyTwoTone /></InputAdornment> },
-                htmlInput: { step: 0.01, min: 0 },
-              }}
-            />
-            <TextField
-              sx={{ width: "100%", mb: "1rem" }}
-              required
-              type="date"
-              label="Date"
-              id="debt-date"
-              value={debt?.date ?? ""}
-              onChange={e => edit("date", e.target.value)}
-              slotProps={{
-                input: {
-                  endAdornment: <InputAdornment sx={{ ml: 1, cursor: "pointer" }} onClick={() => document.querySelector("#debt-date").showPicker()}>
-                    <CalendarMonthTwoTone />
-                  </InputAdornment>
-                }
-              }}
-            />
-            <TextField
-              sx={{ width: "100%", mb: "1rem" }}
-              label="Parts"
-              type="number"
-              placeholder={"2"}
-              value={debt?.parts ?? ""}
-              onChange={e => edit("parts", e.target.value)}
-              slotProps={{ input: { startAdornment: <InputAdornment sx={{ mr: 1 }}><EventRepeatTwoTone /></InputAdornment> }, htmlInput: { step: 1, min: 1, max: 600 } }}
-            />
-            <TextField
-              sx={{ width: "100%", mb: "1rem" }}
-              label="Description"
-              multiline
-              rows={3}
-              value={debt?.description ?? ""}
-              onChange={e => edit("description", e.target.value)}
-              placeholder="Describe your debt..."
-              slotProps={{
-                input: {
-                  startAdornment: <InputAdornment sx={{ mr: 1 }}><TextSnippetTwoTone /></InputAdornment>,
-                  sx: { alignItems: "flex-start" },
-                },
-              }}
-            />
-          </form>
-        </CardContent>
-        <CardActions sx={{ p: "1rem" }}>
-          <Button color="success" type="button" variant="contained" onClick={save}>{debt?.id ? "update" : "save"}</Button>
-          <Button color="error" type="button" variant="contained" onClick={close}>Close</Button>
-        </CardActions>
-      </Card>
-    </div>
+    state.debtModal && <FormModal
+      title={debt?.id ? "Edit Debt" : "Add Debt"}
+      subheader="What you owe to someone for something they paid for you."
+      save={debt?.id ? "update" : "save"}
+      onSave={save}
+      onClose={close}
+    >
+      <form onSubmit={() => null}>
+        <PersonField label="Owed to" placeholder="Whom you owe" people={people} value={debt?.person} onChange={name => edit("person", name)} />
+        <DateField id="debt-date" value={debt?.date} onChange={value => edit("date", value)} />
+        <AmountField value={debt?.amount} onChange={value => edit("amount", value)} min={0} />
+        <PartsField value={debt?.parts} onChange={value => edit("parts", value)} />
+        <DescriptionField placeholder="Describe your debt..." value={debt?.description} onChange={value => edit("description", value)} />
+      </form>
+    </FormModal>
   )
 }

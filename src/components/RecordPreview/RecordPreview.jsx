@@ -253,7 +253,7 @@ export function RecordPreview({ state, kind }) {
   const named = isTransfer || shownPreviews.length > 1
   const doesNotChange = applies ? ", it does not change this month" : ""
 
-  return <Box className="record-preview" sx={{ mb: "1rem" }}>
+  return <Box className="record-preview" sx={{ mb: ".75rem" }}>
     {/* The billing month closes the first line of numbers; with no numbers (no amount yet, or it falls after the month on screen) it is a line of its own. */}
     {billsIn && shownPreviews.length === 0 && <Line>Bills in <strong>{billsIn}</strong>{doesNotChange}</Line>}
     {!billsIn && hasAmount && applies && <Line>Applies from <strong>{periodText(applies, null, MONTHS)}</strong>{doesNotChange}</Line>}

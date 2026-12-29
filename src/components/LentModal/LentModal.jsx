@@ -1,9 +1,10 @@
 /* eslint-disable react/prop-types -- the project has no PropTypes; `state` is the one big object of MainView */
 import { api_url } from "@/env"
+import { AmountField, CategoryField, DateField, DescriptionField, PartsField, PersonField, SourceSelect } from "@/components/FormFields/FormFields"
+import { FormModal } from "@/components/FormModal/FormModal"
 import { RecordPreview } from "@/components/RecordPreview/RecordPreview"
-import { activeCategories, activeSources, filterCategories, formatDate, lentError, lentPayload, numberFormat, rememberPeriod, sourceOptionLabel } from "@/utils/functions"
-import { AttachMoneyTwoTone, CalendarMonthTwoTone, EventRepeatTwoTone, CategoryTwoTone, CreditCardTwoTone, PersonTwoTone, TextSnippetTwoTone } from "@mui/icons-material"
-import { Autocomplete, Box, Button, Card, CardActions, CardContent, CardHeader, FormControl, InputAdornment, InputLabel, MenuItem, Select, TextField, Typography } from "@mui/material"
+import { activeCategories, activeSources, formatDate, lentError, lentPayload, numberFormat, rememberPeriod } from "@/utils/functions"
+import { Box, Button, MenuItem, Typography } from "@mui/material"
 import axios from "axios"
 import { useNavigate } from "react-router-dom"
 
@@ -111,117 +112,43 @@ export function LentModal({ state, setState }) {
   const title = share ? `${loan.person}'s part` : loan.id ? "Edit Loan" : "Add Loan"
 
   return (
-    <div className="expenses-modal show" onClick={close}>
-      <Card elevation={5} sx={{ borderRadius: "1rem" }} onClick={e => e.stopPropagation()}>
-        <CardHeader title={title} subheader={share ? "A part of an expense: its amount is changed in the expense." : "What someone owes you."} />
-        <CardContent>
-          {share ? <Box>
-            <Typography>{loan.description ?? "-"} · {formatDate(loan.date)}</Typography>
-            <Typography>{numberFormat(loan.amount, 2, "$")}</Typography>
-          </Box> : <form onSubmit={() => null}>
-            <Autocomplete
-              freeSolo
-              forcePopupIcon
-              fullWidth
-              sx={{ mb: "1rem" }}
-              options={people}
-              inputValue={loan.person ?? ""}
-              onInputChange={(_, value) => edit("person", value)}
-              renderInput={params => <TextField
-                {...params}
-                required
-                label="Person"
-                placeholder="Who owes you"
-                slotProps={{ input: { ...params.InputProps, startAdornment: <InputAdornment sx={{ mr: 1 }}><PersonTwoTone /></InputAdornment> } }}
-              />}
-            />
-            <TextField
-              required
-              sx={{ width: "100%", mb: "1rem" }}
-              label="Amount"
-              type="number"
-              placeholder={"0.01"}
-              value={loan.amount ?? ""}
-              onChange={e => edit("amount", e.target.value)}
-              slotProps={{ input: { startAdornment: <InputAdornment sx={{ mr: 1 }}><AttachMoneyTwoTone /></InputAdornment> }, htmlInput: { step: 0.01, min: 0 } }}
-            />
-            <RecordPreview state={state} kind="loan" />
-            <FormControl fullWidth required sx={{ mb: "1rem" }}>
-              <InputLabel id="select-lent-source">From</InputLabel>
-              <Select
-                labelId="select-lent-source"
-                label="From"
-                value={loan.source_id ?? ALREADY}
-                onChange={e => edit("source_id", e.target.value === ALREADY ? null : +e.target.value)}
-                startAdornment={<InputAdornment sx={{ mr: 1 }}><CreditCardTwoTone /></InputAdornment>}
-              >
-                <MenuItem value={ALREADY}>Already lent</MenuItem>
-                {sources.map(source => <MenuItem key={source.id} value={source.id}>{sourceOptionLabel(source)}</MenuItem>)}
-              </Select>
-            </FormControl>
-            {loan.source_id && <Autocomplete
-              fullWidth
-              autoHighlight
-              sx={{ mb: "1rem" }}
-              options={categories}
-              value={categories.find(category => category.id === loan.category_id) ?? null}
-              onChange={(_, category) => edit("category_id", category?.id ?? null)}
-              getOptionLabel={category => `${category.alias ?? ""} ${category.name}`.trim()}
-              isOptionEqualToValue={(option, value) => option.id === value.id}
-              filterOptions={(options, { inputValue }) => filterCategories(options, inputValue)}
-              noOptionsText="No categories"
-              renderInput={params => <TextField
-                {...params}
-                label="Category"
-                placeholder="Search a category"
-                slotProps={{ input: { ...params.InputProps, startAdornment: <InputAdornment sx={{ mr: 1 }}><CategoryTwoTone /></InputAdornment> } }}
-              />}
-            />}
-            <TextField
-              required
-              sx={{ width: "100%", mb: "1rem" }}
-              type="date"
-              label="Date"
-              id="lent-date"
-              value={loan.date?.slice(0, 10) ?? ""}
-              onChange={e => edit("date", e.target.value)}
-              slotProps={{ input: { endAdornment: <InputAdornment sx={{ ml: 1, cursor: "pointer" }} onClick={() => document.querySelector("#lent-date").showPicker()}><CalendarMonthTwoTone /></InputAdornment> } }}
-            />
-            <TextField
-              sx={{ width: "100%", mb: "1rem" }}
-              label="Parts"
-              type="number"
-              placeholder={"2"}
-              value={loan.parts ?? ""}
-              onChange={e => edit("parts", e.target.value)}
-              slotProps={{ input: { startAdornment: <InputAdornment sx={{ mr: 1 }}><EventRepeatTwoTone /></InputAdornment> }, htmlInput: { step: 1, min: 1, max: 600 } }}
-            />
-            <TextField
-              sx={{ width: "100%", mb: "1rem" }}
-              label="Description"
-              placeholder="Describe your loan..."
-              multiline
-              rows={3}
-              value={loan.description ?? ""}
-              onChange={e => edit("description", e.target.value)}
-              slotProps={{ input: { startAdornment: <InputAdornment sx={{ mr: 1 }}><TextSnippetTwoTone /></InputAdornment>, sx: { alignItems: "flex-start" } } }}
-            />
-          </form>}
-          {loan.id && <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: ".75rem", mt: ".5rem" }}>
-            <Typography variant="body2" color="text.secondary">
-              Collected {numberFormat(loan.total_paid ?? 0, 2, "$")} · {numberFormat(loan.total_pending ?? 0, 2, "$")} left
-              {loan.forgiven != null && ` · forgiven ${numberFormat(loan.forgiven, 2, "$")} on ${formatDate(loan.forgiven_on)}`}
-            </Typography>
-            {loan.forgiven == null
-              ? loan.total_pending >= 0.005 && <Button size="small" variant="outlined" color="warning" onClick={forgive}>Forgive</Button>
-              : <Button size="small" variant="outlined" color="warning" onClick={() => send("delete", `/lent/${loan.id}/forgive`)}>Undo forgive</Button>}
-          </Box>}
-        </CardContent>
-        <CardActions sx={{ p: "1rem" }}>
-          {!share && <Button color="success" type="button" variant="contained" onClick={save}>{loan.id ? "update" : "save"}</Button>}
-          <Button color="error" type="button" variant="contained" onClick={close}>Close</Button>
-        </CardActions>
-      </Card>
-    </div>
+    <FormModal
+      title={title}
+      subheader={share ? "A part of an expense: its amount is changed in the expense." : "What someone owes you."}
+      save={share ? null : loan.id ? "update" : "save"}
+      onSave={save}
+      onClose={close}
+    >
+      {share ? <Box>
+        <Typography>{loan.description ?? "-"} · {formatDate(loan.date)}</Typography>
+        <Typography>{numberFormat(loan.amount, 2, "$")}</Typography>
+      </Box> : <form onSubmit={() => null}>
+        <SourceSelect
+          labelId="select-lent-source"
+          label="From"
+          value={loan.source_id ?? ALREADY}
+          sources={sources}
+          onChange={value => edit("source_id", value === ALREADY ? null : +value)}
+        >
+          <MenuItem value={ALREADY}>Already lent</MenuItem>
+        </SourceSelect>
+        <PersonField label="Lent to" placeholder="Who owes you" people={people} value={loan.person} onChange={name => edit("person", name)} />
+        <DateField id="lent-date" value={loan.date} onChange={value => edit("date", value)} />
+        <AmountField value={loan.amount} onChange={value => edit("amount", value)} min={0} />
+        <RecordPreview state={state} kind="loan" />
+        {loan.source_id && <CategoryField categories={categories} value={loan.category_id} onChange={category => edit("category_id", category?.id ?? null)} />}
+        <PartsField value={loan.parts} onChange={value => edit("parts", value)} />
+        <DescriptionField placeholder="Describe your loan..." value={loan.description} onChange={value => edit("description", value)} />
+      </form>}
+      {loan.id && <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: ".75rem", mt: "1rem" }}>
+        <Typography variant="body2" color="text.secondary">
+          Collected {numberFormat(loan.total_paid ?? 0, 2, "$")} · {numberFormat(loan.total_pending ?? 0, 2, "$")} left
+          {loan.forgiven != null && ` · forgiven ${numberFormat(loan.forgiven, 2, "$")} on ${formatDate(loan.forgiven_on)}`}
+        </Typography>
+        {loan.forgiven == null
+          ? loan.total_pending >= 0.005 && <Button size="small" variant="outlined" color="warning" onClick={forgive}>Forgive</Button>
+          : <Button size="small" variant="outlined" color="warning" onClick={() => send("delete", `/lent/${loan.id}/forgive`)}>Undo forgive</Button>}
+      </Box>}
+    </FormModal>
   )
 }

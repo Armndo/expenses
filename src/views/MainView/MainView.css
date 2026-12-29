@@ -105,6 +105,29 @@ td.transfer-out {
   z-index: 1000;
 }
 
+/* A record form (`FormModal`): the title and the buttons stay, and only the fields scroll between them. */
+.expenses-modal > div.form-modal {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.form-modal > .MuiCardHeader-root, .form-modal > .MuiCardActions-root {
+  flex: none;
+}
+
+.form-modal > .MuiCardContent-root {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+/* The preview lines sit close to what they are about: 8px under the field above them, instead of a whole field apart.
+   Under them there are 12px, since the label of the next field rises over its border. */
+.form-modal div:has(+ .record-preview), .form-modal div:has(+ .apply-to) {
+  margin-bottom: .5rem;
+}
+
 .expenses-modal-form > select, .expenses-modal-form > input, .expenses-modal-form > button {
   width: 100%;
 }

@@ -1,9 +1,9 @@
 import { api_url } from "@/env"
-import { selectHint } from "@/components/selectHint"
+import { AmountField, DateField, DescriptionField, SourceSelect } from "@/components/FormFields/FormFields"
+import { FormModal } from "@/components/FormModal/FormModal"
 import { RecordPreview } from "@/components/RecordPreview/RecordPreview"
-import { activeSources, currencySymbol, lastMonthOwed, numberFormat, rememberPeriod, sourceOptionLabel } from "@/utils/functions"
-import { AttachMoneyTwoTone, CalendarMonthTwoTone, CreditCardTwoTone, TextSnippetTwoTone } from "@mui/icons-material"
-import { Box, Button, Card, CardActions, CardContent, CardHeader, FormControl, InputAdornment, InputLabel, MenuItem, Select, TextField } from "@mui/material"
+import { activeSources, currencySymbol, lastMonthOwed, numberFormat, rememberPeriod } from "@/utils/functions"
+import { Box, Button } from "@mui/material"
 import axios from "axios"
 import { useNavigate } from "react-router-dom"
 
@@ -119,91 +119,32 @@ export function TransfersModal({ state, setState }) {
   }
 
   function sourceSelect(field, label, labelId) {
-    return (
-      <FormControl fullWidth required>
-        <InputLabel id={labelId} shrink>{label}</InputLabel>
-        <Select
-          labelId={labelId}
-          required
-          onChange={e => editTransfer(field, +e.target.value)}
-          value={state.transfer?.[field] ?? ""}
-          {...selectHint(state.transfer?.[field], "Choose a source")}
-          sx={{ width: "100%", mb: "1rem" }}
-          label={label}
-          startAdornment={<InputAdornment sx={{ mr: 1 }}>
-            <CreditCardTwoTone />
-          </InputAdornment>}
-        >
-          {optionsFor(field).map(source => <MenuItem key={`${field}_${source.id}`} value={source.id}>{sourceOptionLabel(source)}</MenuItem>)}
-        </Select>
-      </FormControl>
-    )
+    return <SourceSelect labelId={labelId} label={label} value={state.transfer?.[field]} sources={optionsFor(field)} onChange={value => editTransfer(field, +value)} />
   }
 
   return (
-    state.transferModal && <div className="expenses-modal show" onClick={closeModal}>
-      <Card elevation={5} sx={{ borderRadius: "1rem" }} onClick={e => e.stopPropagation()}>
-        <CardHeader title={state.transfer?.id ? "Edit Transfer" : "Add Transfer"} />
-        <CardContent>
+    state.transferModal && <FormModal
+      title={state.transfer?.id ? "Edit Transfer" : "Add Transfer"}
+      save={state.transfer?.id ? "update" : "save"}
+      onSave={save}
+      onClose={closeModal}
+    >
           <form onSubmit={e => e.preventDefault()}>
             {sourceSelect("from_source_id", "From", "select-transfer-from")}
             {sourceSelect("to_source_id", "To", "select-transfer-to")}
-            <TextField
-              sx={{ width: "100%", mb: "1rem" }}
-              required
-              type="date"
-              label="Date"
-              id="transfer-modal-date"
-              value={state.transfer?.date ?? ""}
-              onChange={e => editTransfer("date", e.target.value)}
-              slotProps={{
-                input: {
-                  endAdornment: <InputAdornment sx={{ ml: 1, cursor: "pointer" }} onClick={() => document.querySelector("#transfer-modal-date").showPicker()}>
-                    <CalendarMonthTwoTone />
-                  </InputAdornment>
-                }
-              }}
-            />
-            <TextField
-              required
-              sx={{ width: "100%", mb: "1rem" }}
+            <DateField id="transfer-modal-date" value={state.transfer?.date} onChange={value => editTransfer("date", value)} />
+            <AmountField
               label={from && from.currency !== "MXN" ? `Amount sent (${from.currency})` : "Amount"}
-              type="number"
-              placeholder={"0.01"}
-              value={state.transfer?.amount ?? ""}
-              onChange={e => editTransfer("amount", e.target.value)}
-              slotProps={{
-                input: {
-                  startAdornment: <InputAdornment sx={{ mr: 1 }}>
-                    <AttachMoneyTwoTone />
-                  </InputAdornment>
-                },
-                htmlInput: {
-                  step: 0.01,
-                }
-              }}
+              value={state.transfer?.amount}
+              onChange={value => editTransfer("amount", value)}
             />
-            {crosses && <TextField
-              required
-              sx={{ width: "100%", mb: "1rem" }}
+            {crosses && <AmountField
               label={`Received (${to.currency})`}
-              type="number"
-              placeholder={"0.01"}
-              value={state.transfer?.received_amount ?? ""}
-              onChange={e => editTransfer("received_amount", e.target.value)}
+              value={state.transfer?.received_amount}
+              onChange={value => editTransfer("received_amount", value)}
               helperText={impliedRate
                 ? `1 ${foreign} = ${numberFormat(impliedRate, 4, "$")}${state.rates?.[foreign] ? ` (rate ${numberFormat(state.rates[foreign], 4, "$")})` : ""}`
                 : `What arrives in ${to.name}, in ${to.currency} (${currencySymbol(to.currency)}).`}
-              slotProps={{
-                input: {
-                  startAdornment: <InputAdornment sx={{ mr: 1 }}>
-                    <AttachMoneyTwoTone />
-                  </InputAdornment>
-                },
-                htmlInput: {
-                  step: 0.01,
-                }
-              }}
             />}
             {owed > 0.005 && <Box sx={{ display: "flex", justifyContent: "flex-end", mt: "-.5rem", mb: "1rem" }}><Button
               size="small"
@@ -211,32 +152,8 @@ export function TransfersModal({ state, setState }) {
               onClick={() => editTransfer(crosses ? "received_amount" : "amount", owed.toFixed(2))}
             >Pay due {numberFormat(owed, 2, currencySymbol(to.currency))}</Button></Box>}
             <RecordPreview state={state} kind="transfer" />
-            <TextField
-              sx={{ width: "100%" }}
-              label="Description"
-              multiline
-              rows={4}
-              value={state.transfer?.description ?? ""}
-              onChange={e => editTransfer("description", e.target.value)}
-              placeholder="Describe your transfer..."
-              slotProps={{
-                input: {
-                  startAdornment: <InputAdornment sx={{ mr: 1 }}>
-                    <TextSnippetTwoTone />
-                  </InputAdornment>,
-                  sx: {
-                    alignItems: "flex-start"
-                  }
-                }
-              }}
-            />
+            <DescriptionField placeholder="Describe your transfer..." value={state.transfer?.description} onChange={value => editTransfer("description", value)} />
           </form>
-        </CardContent>
-        <CardActions sx={{ p: "1rem" }}>
-          <Button color="success" type="button" variant="contained" onClick={save}>{state.transfer?.id ? "update" : "save"}</Button>
-          <Button color="error" type="button" variant="contained" onClick={closeModal}>Close</Button>
-        </CardActions>
-      </Card>
-    </div>
+    </FormModal>
   )
 }
