@@ -3,7 +3,7 @@ import { AmountField, DateField, DescriptionField, SourceSelect } from "@/compon
 import { FormModal } from "@/components/FormModal/FormModal"
 import { RecordPreview } from "@/components/RecordPreview/RecordPreview"
 import { incomeSources, rememberPeriod } from "@/utils/functions"
-import { Checkbox, FormControlLabel, Typography } from "@mui/material"
+import { Box, Checkbox, FormControlLabel } from "@mui/material"
 import axios from "axios"
 import { useNavigate } from "react-router-dom"
 
@@ -95,20 +95,22 @@ export function IncomesModal({ state, setState }) {
               onChange={value => selectSource(+value)}
             />
             <DateField id="income-modal-date" value={state.income?.date} onChange={value => editIncome("date", value)} />
-            <AmountField value={state.income?.amount} onChange={value => editIncome("amount", value)} />
+            <AmountField value={state.income?.amount} onChange={value => editIncome("amount", value)} sx={{ mb: 0 }} />
+            {/* Small and to the right, like `Billed next period?` of an expense. */}
+            <Box className="skip-budget" sx={{ display: "flex", justifyContent: "flex-end", mb: ".25rem" }}>
+              <FormControlLabel
+                control={<Checkbox
+                  onChange={e => editIncome("skip_budget", e.target.checked)}
+                  checked={state.income?.skip_budget ?? false}
+                  color="default"
+                  sx={{ p: 0, m: "9px", mr: 0, ml: "4px", "& .MuiSvgIcon-root": { fontSize: "1rem" } }}
+                />}
+                label="Skip budget?"
+                labelPlacement="start"
+                sx={{ mr: 0, "& .MuiFormControlLabel-label": { fontSize: ".75rem" } }}
+              />
+            </Box>
             <RecordPreview state={state} kind="income" />
-            <FormControlLabel
-              control={<Checkbox
-                onChange={e => editIncome("skip_budget", e.target.checked)}
-                checked={state.income?.skip_budget ?? false}
-                color="default"
-                sx={{ p: 0, m: "2px 12px 0 8px", "& .MuiSvgIcon-root": { fontSize: "1.5rem" }}}
-              />}
-              label={<>
-                <Typography>Skip budget</Typography>
-                <Typography variant="caption" sx={{ display: "block", lineHeight: 1.3, color: "text.secondary" }}>Salary, opening balance, loan repayment, etc.</Typography>
-              </>}
-              sx={{ width: "100%", mr: 0, mb: "1rem", alignItems: "flex-start" }} />
             <DescriptionField placeholder="Describe your income..." value={state.income?.description} onChange={value => editIncome("description", value)} />
           </form>
     </FormModal>

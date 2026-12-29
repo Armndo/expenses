@@ -82,17 +82,18 @@ function Line({ children, color }) {
 /**
  * One source: its balance, or what it owes when it is a card, before and after, and what is left of the debt from earlier periods. The
  * name goes first only when more than one source is shown (`named`; with just one it is the one chosen in the form), and the billing
- * month closes the first line (`billsIn`).
+ * month closes the first line (`billsIn`). With `current`, a source that does not change still says what it has, with no arrow.
  */
-function SourceLines({ preview, named, billsIn }) {
+function SourceLines({ preview, named, billsIn, current }) {
+  const changes = Math.abs(preview.change) >= 0.005
   const label = preview.card ? "to pay" : "balance"
   const bad = !preview.card && preview.after < 0
   const settled = preview.card && preview.after <= 0.005
   const text = (words) => named ? `${preview.name} ${words}` : `${words[0].toUpperCase()}${words.slice(1)}`
 
   return <>
-    {Math.abs(preview.change) >= 0.005 && <Line color={bad ? RED : settled ? GREEN : undefined}>
-      {text(label)} {money(preview.before, preview.currency)} → <strong>{money(preview.after, preview.currency)}</strong>{billsIn && <>, bills in <strong>{billsIn}</strong></>}
+    {(changes || current) && <Line color={bad ? RED : settled && changes ? GREEN : undefined}>
+      {text(label)} {changes ? <>{money(preview.before, preview.currency)} → <strong>{money(preview.after, preview.currency)}</strong></> : <strong>{money(preview.before, preview.currency)}</strong>}{billsIn && <>, bills in <strong>{billsIn}</strong></>}
     </Line>}
     {preview.lastOwed && Math.abs(preview.lastOwed.before - preview.lastOwed.after) >= 0.005 && <Line color={preview.lastOwed.after <= 0.005 ? GREEN : undefined}>
       {text("last month due")} {money(preview.lastOwed.before, preview.currency)} → <strong>{money(preview.lastOwed.after, preview.currency)}</strong>{Math.abs(preview.change) < 0.005 && billsIn && <>, bills in <strong>{billsIn}</strong></>}
@@ -232,11 +233,14 @@ export function RecordPreview({ state, kind }) {
     }
   }
 
+  // A transfer says what its sources have as soon as they are chosen (the origin first), before there is an amount.
+  const chosen = isTransfer ? [record?.from_source_id, record?.to_source_id].filter(id => find(id)) : []
+  const effects = hasAmount ? effectsBySource(entries, shown) : new Map()
   const previews = ready || calendar
-    ? [...effectsBySource(entries, shown)].map(([id, effects]) => previewSource(find(id), effects)).filter(Boolean)
+    ? [...new Set([...chosen, ...effects.keys()])].map(id => previewSource(find(id), effects.get(id) ?? [])).filter(Boolean)
     : []
-  // A source that changed by nothing is not shown (an edit that keeps the amount, or a record that falls after the month on screen).
-  const shownPreviews = hasAmount ? previews.filter(preview => Math.abs(preview.change) >= 0.005 || (preview.lastOwed && Math.abs(preview.lastOwed.before - preview.lastOwed.after) >= 0.005)) : []
+  // Any other source that changed by nothing is not shown (an edit that keeps the amount, or a record that falls after the month on screen).
+  const shownPreviews = previews.filter(preview => chosen.includes(preview.id) || (hasAmount && (Math.abs(preview.change) >= 0.005 || (preview.lastOwed && Math.abs(preview.lastOwed.before - preview.lastOwed.after) >= 0.005))))
   const every = calendar ? null : everyOf(record)
   // A recurring expense says how often it repeats and until when: `November 2026, every month until April 2027`.
   const billsIn = !calendar && info
@@ -257,7 +261,7 @@ export function RecordPreview({ state, kind }) {
     {/* The billing month closes the first line of numbers; with no numbers (no amount yet, or it falls after the month on screen) it is a line of its own. */}
     {billsIn && shownPreviews.length === 0 && <Line>Bills in <strong>{billsIn}</strong>{doesNotChange}</Line>}
     {!billsIn && hasAmount && applies && <Line>Applies from <strong>{periodText(applies, null, MONTHS)}</strong>{doesNotChange}</Line>}
-    {shownPreviews.map((preview, index) => <SourceLines key={preview.id} preview={preview} named={named} billsIn={index === 0 ? billsIn : null} />)}
+    {shownPreviews.map((preview, index) => <SourceLines key={preview.id} preview={preview} named={named} billsIn={index === 0 ? billsIn : null} current={chosen.includes(preview.id)} />)}
     {budget && <Line color={budget.after < 0 ? RED : undefined}>Budget {money(budget.before, "MXN")} → <strong>{money(budget.after, "MXN")}</strong></Line>}
     {debtLine && <Line color={debtLine.after <= 0.005 ? GREEN : undefined}>Debt {debtLine.person} {money(debtLine.before, "MXN")} → <strong>{money(debtLine.after, "MXN")}</strong></Line>}
   </Box>
