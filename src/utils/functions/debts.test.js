@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { canConvert, convertPayload, debtError, debtOptionLabel, debtPayload, debtPreview, debtTotals, debtsAvailable, expenseTitle, hiddenTypes, payableDebts, paymentFor, splitDebts, visibleDebts, withDebtPayments } from "./debts"
+import { canConvert, convertPayload, debtError, debtOptionLabel, debtPayload, debtPreview, debtTotals, debtsAvailable, expenseTitle, hiddenTypes, payableDebts, paymentFor, personBalances, splitDebts, visibleDebts, withDebtPayments } from "./debts"
 import { emptyFilters } from "./filters"
 
 const debt = { id: 1, person: "Larry", amount: 15571.35, date: "2026-11-10", paid: 2495.23, pending: 13076.12 }
@@ -214,5 +214,26 @@ describe("expenseTitle", () => {
     expect(expenseTitle({ id: 1, debt_id: 4, billing: "instalments" }, { id: 1, debt_id: 4 })).toBe("Convert to Expense")
     expect(expenseTitle({ id: 1, debt_id: 4, billing: "repeats" }, { id: 1, debt_id: 4 })).toBe("Convert to Expense")
     expect(expenseTitle({ debt_id: 4, billing: "repeats" }, null)).toBe("Add Expense")
+  })
+})
+
+describe("personBalances", () => {
+  const debts = [{ id: 1, person: "Larry", total_pending: 100 }, { id: 2, person: "Larry", total_pending: 50 }]
+  const lent = [{ id: 1, person: "Larry", total_pending: 30 }]
+
+  it("says both sides without netting them", () => {
+    expect(personBalances(" larry ", "owe", {}, debts, lent)).toEqual([{ key: "owe", before: 150, after: 150 }, { key: "owed", before: 30, after: 30 }])
+  })
+
+  it("moves only the side of the form, by what the record still has", () => {
+    expect(personBalances("Larry", "owe", { amount: "25" }, debts, lent)[0].after).toBe(175)
+    expect(personBalances("Larry", "owe", { id: 1, amount: 300, paid: 200 }, debts, lent)[0].after).toBe(150)
+    expect(personBalances("Larry", "owed", { id: 1, amount: 80, forgiven: true }, debts, lent)[1].after).toBe(0)
+  })
+
+  it("starts a new person from zero, and says nothing without an amount or a name", () => {
+    expect(personBalances("Ana", "owed", { amount: 500 }, debts, lent)).toEqual([{ key: "owed", before: 0, after: 500 }])
+    expect(personBalances("Ana", "owed", { amount: "" }, debts, lent)).toEqual([])
+    expect(personBalances("", "owed", { amount: 500 }, debts, lent)).toEqual([])
   })
 })

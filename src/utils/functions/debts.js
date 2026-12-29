@@ -187,3 +187,34 @@ export function expenseTitle(expense, original) {
 
   return pays ? "Convert to Payment" : "Convert to Expense"
 }
+
+/**
+ * What is owed between the user and a person, for the forms: `owe` (the debts) and `owed` (the loans and the parts of expenses), each
+ * `{ key, before, after }`, counting every payment. `side` is what the form writes: `change` is its record, `{ id, amount, paid,
+ * forgiven }`, and only that side moves. The two are never netted: each is paid on its own. A side with nothing to say is left out.
+ */
+export function personBalances(person, side, change, debts, lent) {
+  const name = `${person ?? ""}`.trim().toLowerCase()
+
+  if (!name) {
+    return []
+  }
+
+  const cents = value => Math.round(value * 100) / 100
+  const amount = +change.amount
+
+  return [["owe", debts], ["owed", lent]].map(([key, records]) => {
+    const theirs = (records ?? []).filter(record => `${record.person ?? ""}`.trim().toLowerCase() === name)
+    const before = cents(theirs.reduce((total, record) => total + (record.total_pending ?? 0), 0))
+    let after = before
+
+    if (key === side && Number.isFinite(amount) && amount > 0) {
+      const was = change.id ? theirs.find(record => record.id === change.id)?.total_pending ?? 0 : 0
+      const is = change.forgiven ? 0 : Math.max(0, amount - (change.paid ?? 0))
+
+      after = cents(before - was + is)
+    }
+
+    return { key, before, after }
+  }).filter(line => line.before >= 0.005 || Math.abs(line.after - line.before) >= 0.005)
+}

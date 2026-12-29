@@ -1,8 +1,8 @@
 /* eslint-disable react/prop-types -- the project has no PropTypes */
 import { selectHint } from "@/components/selectHint"
 import { filterCategories, sourceOptionLabel } from "@/utils/functions"
-import { AttachMoneyTwoTone, CalendarMonthTwoTone, CategoryTwoTone, CreditCardTwoTone, EventRepeatTwoTone, PersonTwoTone, TextSnippetTwoTone } from "@mui/icons-material"
-import { Autocomplete, FormControl, InputAdornment, InputLabel, MenuItem, Select, TextField } from "@mui/material"
+import { AttachMoneyTwoTone, CalendarMonthTwoTone, CategoryTwoTone, ClearTwoTone, CreditCardTwoTone, EventRepeatTwoTone, PersonTwoTone, TextSnippetTwoTone } from "@mui/icons-material"
+import { Autocomplete, Box, FormControl, IconButton, InputAdornment, InputLabel, MenuItem, Select, TextField } from "@mui/material"
 
 // The fields the record forms share, so that they look and space the same in all of them: each leaves 1rem under it,
 // but the description, which is always the last one.
@@ -28,16 +28,25 @@ export function SourceSelect({ labelId, label = "Source", value, sources, onChan
   </FormControl>
 }
 
-export function DateField({ id, label = "Date", value, onChange, sx }) {
+export function DateField({ id, label = "Date", value, onChange, required = true, min, sx }) {
   return <TextField
-    required
+    required={required}
     type="date"
     id={id}
     label={label}
     value={value?.slice(0, 10) ?? ""}
     onChange={e => onChange(e.target.value)}
     sx={{ width: "100%", mb: "1rem", ...sx }}
-    slotProps={{ input: { endAdornment: <InputAdornment sx={{ ml: 1, cursor: "pointer" }} onClick={() => document.getElementById(id).showPicker()}><CalendarMonthTwoTone /></InputAdornment> } }}
+    slotProps={{
+      // An empty date shows `dd/mm/yyyy`, so its label cannot sit inside the field.
+      inputLabel: { shrink: true },
+      htmlInput: { min },
+      input: { endAdornment: <InputAdornment position="end" sx={{ gap: ".25rem" }}>
+        {/* A date that is not required can be taken out. */}
+        {!required && value && <IconButton size="small" aria-label={`Clear ${label}`} onClick={() => onChange("")}><ClearTwoTone fontSize="small" /></IconButton>}
+        <Box component="span" sx={{ display: "flex", cursor: "pointer" }} onClick={() => document.getElementById(id).showPicker()}><CalendarMonthTwoTone /></Box>
+      </InputAdornment> },
+    }}
   />
 }
 

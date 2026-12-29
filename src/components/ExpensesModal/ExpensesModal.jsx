@@ -443,17 +443,18 @@ export function ExpensesModal({ state, setState }) {
                 onChange={e => editExpense("expense", "recurs_every", e.target.value)}
                 slotProps={{ inputLabel: { shrink: true }, htmlInput: { step: 1, min: 1, max: 60 } }}
               />}
-              <TextField
-                sx={{ flex: 1 }}
-                type="date"
+              <DateField
+                id="expense-until"
                 label="Until"
-                value={state.expense?.ends_on ?? ""}
-                onChange={e => editExpense("expense", "ends_on", e.target.value)}
-                slotProps={{ inputLabel: { shrink: true }, htmlInput: { min: startOf(state.expense ?? {}) ?? undefined } }}
+                required={false}
+                value={state.expense?.ends_on}
+                onChange={value => editExpense("expense", "ends_on", value)}
+                min={startOf(state.expense ?? {}) ?? undefined}
+                sx={{ flex: 1, mb: 0 }}
               />
             </Box>}
             {/* Becoming a loan moves no money, so there is nothing to preview. */}
-            {!debtMode && !lentMode && <RecordPreview state={state} kind="expense" />}
+            <RecordPreview state={state} kind="expense" />
             {/* A debt has no category: converting does not keep it. */}
             {!debtMode && <CategoryField
               categories={activeCategories(state.categories, state.expense?.category_id)}
