@@ -4,7 +4,7 @@ import { AmountField, CategoryField, DateField, DescriptionField, PartsField, Pe
 import { FormModal } from "@/components/FormModal/FormModal"
 import { RecordPreview } from "@/components/RecordPreview/RecordPreview"
 import { activeCategories, activeSources, formatDate, lentError, lentPayload, numberFormat, rememberPeriod } from "@/utils/functions"
-import { Box, Button, MenuItem, Typography } from "@mui/material"
+import { Box, Chip, MenuItem, Typography } from "@mui/material"
 import axios from "axios"
 import { useNavigate } from "react-router-dom"
 
@@ -111,6 +111,17 @@ export function LentModal({ state, setState }) {
 
   const title = share ? `${loan.person}'s part` : loan.id ? "Edit Loan" : "Add Loan"
 
+  // What was collected, with `Forgive`: a row of chips, like the others of the forms.
+  const collected = loan.id && <Box className="chip-row" sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: ".5rem .75rem", mb: ".75rem" }}>
+    <Typography color="text.secondary" sx={{ fontSize: "13px" }}>
+      Collected {numberFormat(loan.total_paid ?? 0, 2, "$")} · {numberFormat(loan.total_pending ?? 0, 2, "$")} left
+      {loan.forgiven != null && ` · forgiven ${numberFormat(loan.forgiven, 2, "$")} on ${formatDate(loan.forgiven_on)}`}
+    </Typography>
+    {loan.forgiven == null
+      ? loan.total_pending >= 0.005 && <Chip label="Forgive" size="small" variant="outlined" color="warning" onClick={forgive} />
+      : <Chip label="Undo forgive" size="small" variant="outlined" color="warning" onClick={() => send("delete", `/lent/${loan.id}/forgive`)} />}
+  </Box>
+
   return (
     <FormModal
       title={title}
@@ -121,7 +132,8 @@ export function LentModal({ state, setState }) {
     >
       {share ? <Box>
         <Typography>{loan.description ?? "-"} · {formatDate(loan.date)}</Typography>
-        <Typography>{numberFormat(loan.amount, 2, "$")}</Typography>
+        <Typography sx={{ mb: ".75rem" }}>{numberFormat(loan.amount, 2, "$")}</Typography>
+        {collected}
       </Box> : <form onSubmit={() => null}>
         <SourceSelect
           labelId="select-lent-source"
@@ -135,20 +147,12 @@ export function LentModal({ state, setState }) {
         <PersonField label="Lent to" placeholder="Who owes you" people={people} value={loan.person} onChange={name => edit("person", name)} />
         <DateField id="lent-date" value={loan.date} onChange={value => edit("date", value)} />
         <AmountField value={loan.amount} onChange={value => edit("amount", value)} min={0} />
-        <RecordPreview state={state} kind="loan" />
         {loan.source_id && <CategoryField categories={categories} value={loan.category_id} onChange={category => edit("category_id", category?.id ?? null)} />}
         <PartsField value={loan.parts} onChange={value => edit("parts", value)} />
+        {collected}
+        <RecordPreview state={state} kind="loan" />
         <DescriptionField placeholder="Describe your loan..." value={loan.description} onChange={value => edit("description", value)} />
       </form>}
-      {loan.id && <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: ".75rem", mt: "1rem" }}>
-        <Typography variant="body2" color="text.secondary">
-          Collected {numberFormat(loan.total_paid ?? 0, 2, "$")} · {numberFormat(loan.total_pending ?? 0, 2, "$")} left
-          {loan.forgiven != null && ` · forgiven ${numberFormat(loan.forgiven, 2, "$")} on ${formatDate(loan.forgiven_on)}`}
-        </Typography>
-        {loan.forgiven == null
-          ? loan.total_pending >= 0.005 && <Button size="small" variant="outlined" color="warning" onClick={forgive}>Forgive</Button>
-          : <Button size="small" variant="outlined" color="warning" onClick={() => send("delete", `/lent/${loan.id}/forgive`)}>Undo forgive</Button>}
-      </Box>}
     </FormModal>
   )
 }

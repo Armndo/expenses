@@ -133,6 +133,11 @@ td.transfer-out {
   margin-bottom: 0;
 }
 
+/* A row of chips with its own box (`Others' share`, what was collected of a loan): 8px from what is above. */
+.form-modal div:has(+ .chip-row) {
+  margin-bottom: .5rem;
+}
+
 .expenses-modal-form > select, .expenses-modal-form > input, .expenses-modal-form > button {
   width: 100%;
 }

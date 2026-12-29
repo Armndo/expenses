@@ -69,8 +69,8 @@ export function DebtModal({ state, setState }) {
         <PersonField label="Owed to" placeholder="Whom you owe" people={people} value={debt?.person} onChange={name => edit("person", name)} />
         <DateField id="debt-date" value={debt?.date} onChange={value => edit("date", value)} />
         <AmountField value={debt?.amount} onChange={value => edit("amount", value)} min={0} />
-        <RecordPreview state={state} kind="debt" />
         <PartsField value={debt?.parts} onChange={value => edit("parts", value)} />
+        <RecordPreview state={state} kind="debt" />
         <DescriptionField placeholder="Describe your debt..." value={debt?.description} onChange={value => edit("description", value)} />
       </form>
     </FormModal>

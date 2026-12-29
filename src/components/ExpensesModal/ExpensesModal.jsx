@@ -364,8 +364,16 @@ export function ExpensesModal({ state, setState }) {
               label={billing === "repeats" ? "Amount per charge" : "Amount"}
               value={state.expense?.amount}
               onChange={value => editExpense("expense", "amount", value)}
-              sx={{ mb: 0 }}
+              // With no category under it (converting into a debt), the chips come right after.
+              sx={{ mb: debtMode ? 0 : "1rem" }}
             />
+            {/* A debt has no category: converting does not keep it. */}
+            {!debtMode && <CategoryField
+              categories={activeCategories(state.categories, state.expense?.category_id)}
+              value={state.expense?.category_id}
+              onChange={category => selectCategory(category ? category.id : 0)}
+              sx={{ mb: 0 }}
+            />}
             {/* The rows of chips: 8px between them and with what is above; under them 12px before a field and 8px before text (`MainView.css`). */}
             <Box sx={{ mt: ".5rem", mb: ".75rem", display: "flex", flexDirection: "column", gap: ".5rem" }}>
               <Box sx={{ display: "flex", alignItems: "center", gap: ".75rem" }}>
@@ -453,14 +461,6 @@ export function ExpensesModal({ state, setState }) {
                 sx={{ flex: 1, mb: 0 }}
               />
             </Box>}
-            {/* Becoming a loan moves no money, so there is nothing to preview. */}
-            <RecordPreview state={state} kind="expense" />
-            {/* A debt has no category: converting does not keep it. */}
-            {!debtMode && <CategoryField
-              categories={activeCategories(state.categories, state.expense?.category_id)}
-              value={state.expense?.category_id}
-              onChange={category => selectCategory(category ? category.id : 0)}
-            />}
             {!debtMode && Array.isArray(state.lent) && canShare(state.expense, billing, state.sources.find(source => source.id === state.expense.source_id)) && <SharesFields
               expense={state.expense}
               people={state.people}
@@ -485,6 +485,8 @@ export function ExpensesModal({ state, setState }) {
                 slotProps={{ input: { ...params.InputProps, startAdornment: <InputAdornment sx={{ mr: 1 }}><HandshakeTwoTone /></InputAdornment> } }}
               />}
             />}
+            {/* What saving will change, after everything that changes it. */}
+            <RecordPreview state={state} kind="expense" />
             <DescriptionField
               placeholder="Describe your expense..."
               value={state.expense?.description}

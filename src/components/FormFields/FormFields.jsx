@@ -86,11 +86,11 @@ export function PersonField({ label, placeholder, people, value, onChange }) {
 }
 
 /** A category of `categories`, searched by name or alias; `onChange` gets the category, or `null`. */
-export function CategoryField({ categories, value, onChange }) {
+export function CategoryField({ categories, value, onChange, sx }) {
   return <Autocomplete
     fullWidth
     autoHighlight
-    sx={{ mb: "1rem" }}
+    sx={{ mb: "1rem", ...sx }}
     options={categories}
     value={categories.find(category => category.id === value) ?? null}
     onChange={(_, category) => onChange(category)}

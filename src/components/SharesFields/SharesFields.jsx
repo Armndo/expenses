@@ -26,7 +26,7 @@ export function SharesFields({ expense, people, onChange }) {
 
   // Closer to the category, above, than the fields are to each other: half of the margin of that one is taken back.
   // Under it, 16px after a row of a person and 12px after the chips alone.
-  return <Box sx={{ mt: "-.5rem", mb: rows.length > 0 ? "1rem" : ".75rem" }}>
+  return <Box className="chip-row" sx={{ mb: rows.length > 0 ? "1rem" : ".75rem" }}>
     {/* A row of chips, like how it bills: in the colour of the loans, since these parts are owed to the user. */}
     <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: ".5rem .75rem" }}>
       <Typography color="text.secondary" sx={{ fontSize: "13px" }}>Others&apos; share</Typography>
