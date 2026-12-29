@@ -70,6 +70,10 @@ td.transfer {
   background: #ffe0b2;
 }
 
+td.transfer-out {
+  background: #ffab91;
+}
+
 .expenses-modal {
   background: #ffffff59;
   position: fixed;
@@ -163,6 +167,17 @@ td {
   border-radius: 1rem;
 }
 
+/* A description is at least 160px wide, so it does not break into many lines (a table cell ignores `min-width`, hence
+   the strut). Not on a phone, where each source takes the whole width. */
+@media not all and (max-width: 600px) and (orientation: portrait) {
+  td.description::after {
+    content: "";
+    display: block;
+    width: 160px;
+    height: 0;
+  }
+}
+
 /* The name of a source with, next to it, the chip of a card that is paid up. */
 .source-title {
   display: flex;
@@ -172,23 +187,27 @@ td {
   gap: .5rem;
 }
 
-/* The chips of a source stay on one line (the column grows to fit them); on a phone each source takes the
-   whole width and they wrap instead. */
+/* The chips of a source wrap after 26rem, so a header with many of them does not widen its column. The dots that
+   separate them are hidden: they would be left hanging at the end of a line. */
 .source-chips {
-  white-space: nowrap;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: .25rem;
+  width: max-content;
+  max-width: 26rem;
+  margin: 0 auto;
+}
+
+.source-chips .chip-dot {
+  display: none;
 }
 
 @media only screen and (max-width: 600px) and (orientation: portrait) {
-  /* The chips wrap on their own with a gap, so the dots (they would be left hanging at the end of a line) go. */
+  /* On a phone each source takes the whole width. */
   .source-chips {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: .25rem;
-  }
-
-  .source-chips .chip-dot {
-    display: none;
+    width: auto;
+    max-width: none;
   }
 
   /* Tighter chips in the summary row so that its four totals and the exchange rate fit in one line. */

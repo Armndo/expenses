@@ -33,14 +33,19 @@ export function withLent(sources) {
 
 let last = null
 
-/** The records of the month to show in the `Lent` column, sorted like the rows of a group and after the filters of the month. */
+/** Whether a loan or a part of an expense was collected in full. A forgiven one owes nothing but was not paid. */
+export function collectedInFull(record) {
+  return record?.paid !== undefined && record.paid >= record.amount - 0.005
+}
+
+/** The records of the month to show in the `Loans` column, sorted like the rows of a group and after the filters of the month. */
 export function visibleLent(state) {
   if (last && last.lent === state.lent && last.filters === state.filters && last.sort === state.sort && last.categories === state.categories) {
     return last.result
   }
 
   const names = Object.fromEntries((state.categories ?? []).map(category => [category.id, category.name]))
-  const result = filterRecords(sortItems(state.lent ?? [], state.sort, "lent", names), "lent", "Lent", state.filters, { categories: state.categories })
+  const result = filterRecords(sortItems(state.lent ?? [], state.sort, "lent", names), "lent", "Loans", state.filters, { categories: state.categories })
 
   last = { lent: state.lent, filters: state.filters, sort: state.sort, categories: state.categories, result }
 

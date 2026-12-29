@@ -1,6 +1,6 @@
 import { api_url } from "@/env"
 import { SharedMark } from "@/components/SharedMark/SharedMark"
-import { CHIP_COLORS, TABLE_GROUPS, canCut, collectRecord, currencySymbol, deleteQuery, formatDate, monthlyShare, numberFormat, visibleSources, whose } from "@/utils/functions"
+import { CHIP_COLORS, TABLE_GROUPS, canCut, collectRecord, collectedInFull, currencySymbol, deleteQuery, formatDate, monthlyShare, numberFormat, visibleSources, whose } from "@/utils/functions"
 import { Button, ButtonGroup, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, Radio, RadioGroup, TableCell, TableRow, Tooltip, Typography } from "@mui/material"
 import axios from "axios"
 import { useState } from "react"
@@ -26,13 +26,13 @@ function monthlyAmount(instalment) {
 
 const RESOURCES = { incomes: "incomes", transfers: "transfers", expenses: "expenses", recurring: "expenses", debts: "expenses", instalments: "expenses" }
 
-/** A transfer has no category: where it goes, it shows whether the money leaves the source or arrives. The other account is not shown. */
-function direction(item) {
-  if (!item) {
-    return "-"
+/** The class of the cells of a row: what is collected, what leaves by transfer and a loan collected in full have a colour of their own. */
+function cellClass(item, group) {
+  if (item?.kind === "collection" || (item?.kind === "loan" && collectedInFull(item))) {
+    return "collected"
   }
 
-  return item.direction === "out" ? "⬆️" : "⬇️"
+  return item?.direction === "out" ? "transfer-out" : group?.cell ?? null
 }
 
 /** The category of a row, after the mark of the shared ones, which needs no category to show. */
@@ -46,31 +46,37 @@ function categoryMark(item, categories) {
   return <span style={{ whiteSpace: "nowrap" }}><SharedMark expense={item} />{category ? ` ${category}` : null}</span>
 }
 
+/** The class of a description cell, which has a minimum width (`td.description`), added to those of its row. */
+function descriptionClass(className) {
+  return className ? `${className} description` : "description"
+}
+
 /** What the columns after the amount say of a record. */
 function Details({ item, target, categories, className }) {
-  // Incomes have no category: the description takes its column too.
-  // Nor has a collection: its colour already says that the money arrives.
-  if (item?.kind === "collection") {
-    return <TableCell className={className} colSpan={2}>{whose(item)}</TableCell>
-  }
-
-  if (target === "incomes") {
-    return <TableCell className={className} colSpan={2}>{item?.description ?? "-"}</TableCell>
+  // Incomes and transfers have no category, nor has a collection: an empty cell there keeps the description in its column, aligned with the others.
+  // Which way the money of a transfer went is in its colour and the sign of the amount.
+  if (item?.kind === "collection" || target === "incomes" || (target === "transfers" && item)) {
+    return <>
+      <TableCell className={className} />
+      <TableCell className={descriptionClass(className)}>{item?.kind === "collection" ? whose(item) : item?.description ?? "-"}</TableCell>
+    </>
   }
 
   if (target === "lent" && item) {
     return <>
       <TableCell className={className}>{categories[item.category_id] ?? "-"}</TableCell>
-      <TableCell className={className}>{whose(item)}</TableCell>
+      <TableCell className={descriptionClass(className)}>{whose(item)}</TableCell>
     </>
   }
 
   // The cell with the mark of a shared expense takes the blue of what is lent, and keeps the mark of a search result.
-  const markClass = item?.shares?.length ? `lent${className?.includes("highlight") ? " highlight" : ""}` : className
+  // Once every part was collected it takes the colour of what was collected.
+  const markColor = item?.shares?.every(collectedInFull) ? "collected" : "lent"
+  const markClass = item?.shares?.length ? `${markColor}${className?.includes("highlight") ? " highlight" : ""}` : className
 
   return <>
-    <TableCell className={markClass}>{target === "transfers" ? direction(item) : categoryMark(item, categories)}</TableCell>
-    <TableCell className={className}>{item?.description ?? "-"}</TableCell>
+    <TableCell className={markClass}>{categoryMark(item, categories)}</TableCell>
+    <TableCell className={descriptionClass(className)}>{item?.description ?? "-"}</TableCell>
   </>
 }
 
@@ -207,7 +213,7 @@ function DebtCells({ debt, setState, className, simple, openDebtModal, payDebt }
         </Tooltip>
       </TableCell>
       <TableCell className={className}>{debt.person}</TableCell>
-      <TableCell className={className}>{debt.description ?? "-"}</TableCell>
+      <TableCell className={descriptionClass(className)}>{debt.description ?? "-"}</TableCell>
       {!simple && <TableCell className={className}>
         <ButtonGroup size="small">
           <Button variant="contained" color="warning" onClick={() => openDebtModal(debt)}>✎</Button>
@@ -269,7 +275,7 @@ function LentCells({ record, setState, className, simple, openLentModal, openCol
         </Tooltip>
       </TableCell>
       <TableCell className={className}>{record.person}</TableCell>
-      <TableCell className={className}>{record.description ?? "-"}</TableCell>
+      <TableCell className={descriptionClass(className)}>{record.description ?? "-"}</TableCell>
       {!simple && <TableCell className={className}>
         <ButtonGroup size="small">
           <Button variant="contained" color="warning" onClick={() => openLentModal(record)}>✎</Button>
@@ -330,8 +336,7 @@ export function ExpenseItem({ index, blocks, debts = [], state, setState, openMo
         const entry = block.rows[idx]?.[position]
         const item = entry?.item
         const group = entry ? TABLE_GROUPS.find(candidate => candidate.key === entry.group) : band
-        // What is collected has a colour of its own inside the group of what is lent.
-        const className = item?.kind === "collection" ? "collected" : group?.cell ?? null
+        const className = cellClass(item, group)
         const target = group?.key ?? "expenses"
         // The record the search went to: its cells are marked for a moment (`td.highlight`).
         const record = item?.kind ?? group?.record
@@ -359,7 +364,7 @@ export function ExpenseItem({ index, blocks, debts = [], state, setState, openMo
           openModal={item.collection ? () => open.collection(item.collection) : open[record]}
         />
 
-        return Array(5).fill(null).map((_, i) => <TableCell key={`r${index}esp_${i}`} className={className}>-</TableCell>)
+        return Array(5).fill(null).map((_, i) => <TableCell key={`r${index}esp_${i}`} className={i === 3 ? descriptionClass(className) : className}>-</TableCell>)
       })}
       {debts.length > 0 && (debts[index]
         ? <DebtCells
@@ -375,7 +380,7 @@ export function ExpenseItem({ index, blocks, debts = [], state, setState, openMo
           payDebt={payDebt}
         />
         // The bands of the groups run through this column too: its empty cells take the colour of the block.
-        : Array(state.simple ? 4 : 5).fill(null).map((_, i) => <TableCell key={`r${index}debt_${i}`} className={band?.cell}>-</TableCell>))}
+        : Array(state.simple ? 4 : 5).fill(null).map((_, i) => <TableCell key={`r${index}debt_${i}`} className={i === 3 ? descriptionClass(band?.cell) : band?.cell}>-</TableCell>))}
       {lent.length > 0 && (lent[index]
         ? <LentCells
           record={lent[index]}
@@ -389,7 +394,7 @@ export function ExpenseItem({ index, blocks, debts = [], state, setState, openMo
           openLentModal={openLentModal}
           openCollectModal={openCollectModal}
         />
-        : Array(state.simple ? 4 : 5).fill(null).map((_, i) => <TableCell key={`r${index}lent_${i}`} className={band?.cell}>-</TableCell>))}
+        : Array(state.simple ? 4 : 5).fill(null).map((_, i) => <TableCell key={`r${index}lent_${i}`} className={i === 3 ? descriptionClass(band?.cell) : band?.cell}>-</TableCell>))}
     </TableRow>
   )
 }

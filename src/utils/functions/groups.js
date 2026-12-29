@@ -23,7 +23,7 @@ export const TABLE_GROUPS = [
   // The expenses that pay a debt (`debt_id`): the debts themselves have no source, so they are a column of their own, not a group.
   { key: "debts", label: "Debts", record: "expense", cell: "debt", color: CHIP_COLORS.peopleDebts, amount: true, amountOf: expense => expense.amount },
   // What leaves as a loan and what arrives from who owes (`withLent`). What is owed, like the debts, is a column of its own.
-  { key: "lent", label: "Lent", record: "loan", cell: "lent", color: CHIP_COLORS.lent, amount: true, amountOf: item => item.amount, optional: true },
+  { key: "lent", label: "Loans", record: "loan", cell: "lent", color: CHIP_COLORS.lent, amount: true, amountOf: item => item.amount, optional: true },
   { key: "instalments", label: "Instalments", record: "expense", cell: "instalment", color: CHIP_COLORS.instalments, amount: true, amountOf: monthlyShare },
   { key: "transfers", label: "Transfers", record: "transfer", cell: "transfer", color: "#ffe0b2", amount: false, amountOf: transfer => transfer.signed_amount, optional: true },
   { key: "incomes", label: "Incomes", record: "income", cell: "income", color: CHIP_COLORS.debit, amount: false, amountOf: income => income.amount },

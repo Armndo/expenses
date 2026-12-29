@@ -121,7 +121,7 @@ export function overviewSources(sources, rates) {
   const share = value => total > 0 ? value / total : 0
   const top = [...items].sort((a, b) => b.expenses_sum_amount - a.expenses_sum_amount)[0] ?? null
 
-  const types = [["credit", "Credit", "💳"], ["debit", "Debit", "🏦"], ["recurring", "Recurring", "🔁"], ["debts", "Debts", "🤝"], ["instalments", "Instalments", "📆"], ["lent", "Lent", "💸"]].map(([key, name, alias]) => ({
+  const types = [["credit", "Credit", "💳"], ["debit", "Debit", "🏦"], ["recurring", "Recurring", "🔁"], ["debts", "Debts", "🤝"], ["instalments", "Instalments", "📆"], ["lent", "Loans", "💸"]].map(([key, name, alias]) => ({
     id: key,
     name,
     alias,
@@ -307,7 +307,7 @@ export function monthLabel(month) {
  * 1. Spent, every month (it exists before the balance start).
  * 2. Balance and Debit, from the first month with a balance.
  * 3. Instalments and Budget, from the first month with either (the budget appears when it starts).
- * 4. Debt and Lent (what is owed to people and to the user), from the first month with something; left out while both are always 0.
+ * 4. Debts and Loans (what is owed to people and to the user), from the first month with something; left out while both are always 0.
  * A series with no value at all is left out, and so is a chart with no series. The charts end at the month `upTo`
  * (`YYYY-MM`, the one being shown), with `null` values for the months the history does not reach.
  */
@@ -331,7 +331,7 @@ export function evolutionCharts(months, upTo = null) {
     { key: "spent", title: "Spent", series: [["spent", "Spent"]] },
     { key: "balance", title: "Balance and Debit", series: [["balance", "Balance"], ["debit", "Debit"]] },
     { key: "monthly", title: "Instalments and Budget", series: [["instalments", "Instalments"], ["budget", "Budget"]] },
-    { key: "owed", title: "Debt and Lent", series: [["pending_debts", "Debt"], ["pending_lent", "Lent"]], nonZero: true },
+    { key: "owed", title: "Debts and Loans", series: [["pending_debts", "Debt"], ["pending_lent", "Loans"]], nonZero: true },
   ]
 
   return definitions.flatMap(({ key, title, series, nonZero }) => {

@@ -48,7 +48,7 @@ const SUMMARY_CHIPS = [
   { key: "pending_debts", title: "Debt", sx: { background: CHIP_COLORS.peopleDebts } },
   // What others owe the user: told apart, never part of the balance.
   { key: "collected", title: "Collected", sx: { background: CHIP_COLORS.collected } },
-  { key: "pending_lent", title: "Lent", sx: { background: CHIP_COLORS.lent } },
+  { key: "pending_lent", title: "Loans", sx: { background: CHIP_COLORS.lent } },
   { key: "total_money", title: "Balance", sx: { background: CHIP_COLORS.balance } },
 ]
 
@@ -514,7 +514,7 @@ export function MainView({ }) {
           <Button size="small" variant="outlined" sx={typeButton("incomes")} startIcon={<TypeDot type="incomes" />} onClick={() => openIncomeModal()}>Income</Button>
           <Button size="small" variant="outlined" sx={typeButton("transfers")} startIcon={<TypeDot type="transfers" />} onClick={() => openTransferModal()}>Transfer</Button>
           {debtsAvailable(state.allDebts) && <Button size="small" variant="outlined" sx={typeButton("debts")} startIcon={<TypeDot type="debts" />} onClick={() => openDebtModal()}>Debt</Button>}
-          {state.lent && <Button size="small" variant="outlined" sx={typeButton("lent")} startIcon={<TypeDot type="lent" />} onClick={() => openLentModal()}>Lent</Button>}
+          {state.lent && <Button size="small" variant="outlined" sx={typeButton("lent")} startIcon={<TypeDot type="lent" />} onClick={() => openLentModal()}>Loan</Button>}
           <Button size="small" color="primary" variant="contained" onClick={openOverview}>Overview</Button>
           <Button size="small" color="secondary" variant="outlined" onClick={() => setState(prev => ({ ...prev, manageModal: true }))} disabled={state.editing}>Manage</Button>
           <Button size="small" color="info" variant={!state.simple ? "outlined" : "contained"} onClick={changeMode} disabled={state.editing}>{state.simple ? "advanced" : "simple"}</Button>

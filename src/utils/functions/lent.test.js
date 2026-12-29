@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { hiddenTypes, paymentFor } from "./debts"
 import { lastMonthOwed } from "./lastMonthPaid"
-import { canLend, convertLoanPayload, collectionPreview, collectedBefore, suggestedAmount, whose, canShare, collectPerson, collectRecord, collectionPayload, equalShare, lentError, lentPayload, lentTotals, ownShare, pendingByPerson, sharesError, sharesPayload, sharesSummary, splitLent, withLent } from "./lent"
+import { collectedInFull, canLend, convertLoanPayload, collectionPreview, collectedBefore, suggestedAmount, whose, canShare, collectPerson, collectRecord, collectionPayload, equalShare, lentError, lentPayload, lentTotals, ownShare, pendingByPerson, sharesError, sharesPayload, sharesSummary, splitLent, withLent } from "./lent"
 import { evolutionCharts, overviewBars, overviewSources } from "./overview"
 import { expensePayload } from "./recurring"
 
@@ -111,7 +111,7 @@ describe("what else the money of the loans reaches", () => {
     const out = overviewSources([{ id: 1, name: "bank", kind: "account", currency: "MXN", expenses: [], instalments: [], loans: [{ amount: 500 }] }], {})
 
     expect(out.items[0]).toMatchObject({ expenses_count: 1, expenses_sum_amount: 500 })
-    expect(out.types.find(type => type.name === "Lent")).toMatchObject({ expenses_count: 1, expenses_sum_amount: 500 })
+    expect(out.types.find(type => type.name === "Loans")).toMatchObject({ expenses_count: 1, expenses_sum_amount: 500 })
   })
 
   it("keeps a category that only has collections, which is negative", () => {
@@ -218,5 +218,14 @@ describe("converting an expense into a loan", () => {
   it("sends what the form says and who owes it", () => {
     expect(convertLoanPayload({ ...original, person: " Ana ", date: "2026-10-10", source_id: 2, category_id: 0, description: "" }))
       .toEqual({ from_expense_id: 4, person: "Ana", amount: 900, date: "2026-10-10", description: null, source_id: 2, category_id: null, parts: null })
+  })
+})
+
+describe("collectedInFull", () => {
+  it("counts what was collected, not what was forgiven", () => {
+    expect(collectedInFull({ amount: 100, paid: 100 })).toBe(true)
+    expect(collectedInFull({ amount: 100, paid: 40, pending: 60 })).toBe(false)
+    expect(collectedInFull({ amount: 100, paid: 40, pending: 0, forgiven: 60 })).toBe(false)
+    expect(collectedInFull({ amount: 100 })).toBe(false)
   })
 })

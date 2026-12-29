@@ -10,7 +10,8 @@ const UNPAID_BG = "#ef9a9a"    // a light red, stronger than the pink of Owed
 const CREDIT_BG = "#e1bee7"    // soft purple, apart from the lilac of the instalments
 const DEBIT_BG = "#d7ccc8"     // soft brown
 const BALANCE_BG = "#bbdefb"   // the same as the Balance chip of the month summary
-const TRANSFER_BG = "#ffe0b2"   // the same as the transfer rows (td.transfer)
+const TRANSFER_BG = "#ffe0b2"   // the same as the rows of what arrives by transfer (td.transfer)
+const TRANSFER_OUT_BG = "#ffab91"   // the same as the rows of what leaves by transfer (td.transfer-out)
 const RECURRING_BG = CHIP_COLORS.recurring   // the same as the recurring rows (td.recurring)
 const DEBTS_BG = CHIP_COLORS.peopleDebts     // the same as the rows of the expenses that pay a debt (td.debt)
 const LENT_BG = CHIP_COLORS.lent              // the same as the rows of the loans and collections (td.lent)
@@ -31,13 +32,14 @@ function sums(source) {
     // What was lent from it and what arrived from those who owe.
     lent: (source.lent ?? []).filter(item => item.kind === "loan").reduce((a, b) => a + b.amount, 0),
     collected: (source.lent ?? []).filter(item => item.kind === "collection").reduce((a, b) => a + b.amount, 0),
-    // What the card received in payments this month.
-    paid: (source.transfers ?? []).filter(t => t.direction === "in").reduce((a, b) => a + b.signed_amount, 0),
+    // What arrived by transfer (the payments, for a card) and what left, which is negative.
+    transferIn: (source.transfers ?? []).filter(t => t.direction === "in").reduce((a, b) => a + b.signed_amount, 0),
+    transferOut: (source.transfers ?? []).filter(t => t.direction === "out").reduce((a, b) => a + b.signed_amount, 0),
   }
 }
 
 function SourceChips({ source, shown, rates }) {
-  const { cash, recurring, debts, instalments, lent, collected, paid } = sums(source)
+  const { cash, recurring, debts, instalments, lent, collected, transferIn, transferOut } = sums(source)
   const now = sums(shown ?? source)
   // A chip is dimmed when what is shown adds up to something else than the whole month.
   const differs = (whole, part) => Math.abs(whole - part) >= 0.005
@@ -52,11 +54,13 @@ function SourceChips({ source, shown, rates }) {
     { title: "In full", dim: differs(cash, now.cash), sx: { background: "transparent", border: "1px solid #c0c0c0" }, value: cash },
     { title: "Recurring", dim: differs(recurring, now.recurring), sx: { background: RECURRING_BG }, value: recurring },
     { title: "Debts", dim: differs(debts, now.debts), sx: { background: CHIP_COLORS.debtPaid }, value: debts },
-    { title: "Lent", dim: differs(lent, now.lent), sx: { background: LENT_BG }, value: lent },
+    { title: "Loans", dim: differs(lent, now.lent), sx: { background: LENT_BG }, value: lent },
     { title: "Instalments", dim: differs(instalments, now.instalments), sx: { background: "#bdbaff" }, value: instalments },
     { title: "Total", dim: differs(cash + recurring + debts + instalments + lent, now.cash + now.recurring + now.debts + now.instalments + now.lent), sx: { background: "#c0c0c0" }, value: cash + recurring + debts + instalments + lent, equivalent: true },
     { title: "Collected", dim: differs(collected, now.collected), sx: { background: CHIP_COLORS.collected }, value: collected },
-    card && { title: "Paid", dim: differs(paid, now.paid), sx: { background: TRANSFER_BG }, value: paid },
+    card && { title: "Paid", dim: differs(transferIn, now.transferIn), sx: { background: TRANSFER_BG }, value: transferIn },
+    !card && { title: "Transfer in", dim: differs(transferIn, now.transferIn), sx: { background: TRANSFER_BG }, value: transferIn },
+    !card && { title: "Transfer out", dim: differs(transferOut, now.transferOut), sx: { background: TRANSFER_OUT_BG }, value: transferOut },
     { title: "Income", dim: differs(sums(source).income, now.income), sx: { background: INCOME_BG }, value: sums(source).income },
     source.balance != null && {
       title: card ? "To pay" : "Balance",
@@ -155,7 +159,7 @@ export function ExpensesTable({ state, setState, openModal, openIncomeModal, ope
             {lent.length > 0 && <TableCell colSpan={state.simple ? 4 : 5} align="center" sx={{ zIndex: 1 }}>
               <div>
                 <div className="source-title">
-                  <Typography sx={{ fontSize: "1.25rem", fontWeight: "bold" }}>Lent</Typography>
+                  <Typography sx={{ fontSize: "1.25rem", fontWeight: "bold" }}>Loans</Typography>
                   <Chip size="small" sx={{ background: LENT_BG, fontWeight: 400 }} label="Owed to you" />
                   {owing.map(entry => <Tooltip key={entry.person_id} title={<>Collect from {entry.person}<br />Owed {numberFormat(entry.pending, 2, "$")}</>}>
                     <Chip size="small" variant="outlined" sx={{ borderColor: "#3d93b8", fontWeight: 400 }} label={entry.person} onClick={() => openCollectModal(collectPerson(entry))} />
