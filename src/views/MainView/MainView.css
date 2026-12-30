@@ -124,8 +124,13 @@ td.transfer-out {
 
 /* The preview lines sit close to what they are about: 8px under the field above them, instead of a whole field apart.
    Under them there are 12px, since the label of the next field rises over its border. */
-.form-modal div:has(+ .record-preview), .form-modal div:has(+ .apply-to) {
+.form-modal div:has(+ .record-preview), .form-modal div:has(+ .apply-to), .form-modal div:has(+ .loan-line) {
   margin-bottom: .5rem;
+}
+
+/* The loan line of a collection is one more line of the preview above it. */
+.form-modal .record-preview:has(+ .loan-line) {
+  margin-bottom: 0;
 }
 
 /* A checkbox has its own margin around, so the preview goes right after it. */

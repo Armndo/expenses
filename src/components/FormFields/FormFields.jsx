@@ -65,14 +65,19 @@ export function AmountField({ label = "Amount", value, onChange, min, helperText
   />
 }
 
+/** The `✕` of a field with something in it is always in view, not only on hover, as in the Android app. */
+const clearInView = { "& .MuiAutocomplete-clearIndicator": { visibility: "visible" } }
+
 /** Who owes or is owed: one of `people`, or a new name. */
 export function PersonField({ label, placeholder, people, value, onChange }) {
   return <Autocomplete
     freeSolo
     forcePopupIcon
     fullWidth
-    sx={{ mb: "1rem" }}
+    sx={{ mb: "1rem", ...clearInView }}
     options={people}
+    // The name is the value too: with only the text, the field counts as empty and shows no `✕`.
+    value={value || null}
     inputValue={value ?? ""}
     onInputChange={(_, name) => onChange(name)}
     renderInput={params => <TextField
@@ -90,7 +95,7 @@ export function CategoryField({ categories, value, onChange, sx }) {
   return <Autocomplete
     fullWidth
     autoHighlight
-    sx={{ mb: "1rem", ...sx }}
+    sx={{ mb: "1rem", ...clearInView, ...sx }}
     options={categories}
     value={categories.find(category => category.id === value) ?? null}
     onChange={(_, category) => onChange(category)}

@@ -60,7 +60,6 @@ export function DebtModal({ state, setState }) {
   return (
     state.debtModal && <FormModal
       title={debt?.id ? "Edit Debt" : "Add Debt"}
-      subheader="What you owe to someone for something they paid for you."
       save={debt?.id ? "update" : "save"}
       onSave={save}
       onClose={close}

@@ -3,7 +3,7 @@ import { api_url } from "@/env"
 import { AmountField, DateField, DescriptionField, SourceSelect } from "@/components/FormFields/FormFields"
 import { FormModal } from "@/components/FormModal/FormModal"
 import { RecordPreview } from "@/components/RecordPreview/RecordPreview"
-import { activeSources, collectionError, collectionPayload, collectionPreview, formatDate, numberFormat, rememberPeriod, suggestedAmount } from "@/utils/functions"
+import { activeSources, collectionError, collectionLines, collectionPayload, collectionPreview, formatDate, numberFormat, rememberPeriod, suggestedAmount } from "@/utils/functions"
 import { Checkbox, FormControlLabel, Typography, Box } from "@mui/material"
 import axios from "axios"
 import { useNavigate } from "react-router-dom"
@@ -25,8 +25,7 @@ export function CollectModal({ state, setState }) {
   // Without the records of the month to tell, an edit goes by what was over.
   const over = left ? !left.nothing && left.mayBeOver : collection.excess > 0
   const by = formatDate(collection.date)
-  const owedSubheader = collection.id || !left ? undefined
-    : `Owes you ${numberFormat(left.before, 2, "$")}${collection.owed - left.before >= 0.005 ? ` by ${by}, ${numberFormat(collection.owed, 2, "$")} in all` : ""}`
+  const lines = collectionLines(state.lent, state.debts, collection, left)
 
   /** A new collection keeps suggesting what is owed by its date, until another amount is written. */
   function editDate(value) {
@@ -85,7 +84,6 @@ export function CollectModal({ state, setState }) {
   return (
     <FormModal
       title={`${collection.id ? "Edit the payment of" : "Collect from"} ${collection.person}`}
-      subheader={owedSubheader}
       save={collection.id ? "update" : "collect"}
       onSave={save}
       onClose={close}
@@ -93,30 +91,38 @@ export function CollectModal({ state, setState }) {
       <form onSubmit={() => null}>
         <SourceSelect labelId="select-collect-source" label="Arrives in" value={collection.source_id} sources={sources} onChange={value => edit("source_id", +value)} />
         <DateField id="collect-date" value={collection.date} onChange={editDate} />
-        <AmountField label="Amount received" value={collection.amount} onChange={value => edit("amount", value)} min={0} />
-        {/* What happens to the loan goes with the other numbers of the preview, under the amount. */}
-        {left && <Box sx={{ mt: "-.5rem", mb: left.nothing ? "1rem" : ".5rem" }}>
-          {left.nothing ? <Typography variant="body2" sx={{ color: "#c62828" }}>
-            {left.person} owed nothing by {by}: a collection only pays what is dated up to it.
-          </Typography> : <Typography variant="body2" sx={{ color: !left.partial && left.after <= 0.005 ? "#2e7d32" : "text.secondary" }}>
-            Loan {left.person} {numberFormat(left.before, 2, "$")} → <strong>{numberFormat(left.after, 2, "$")}</strong>
-            {left.over >= 0.005 && <><br />Overpaid <strong>{numberFormat(left.over, 2, "$")}</strong> to income</>}
-            {left.partial && <><br />There may be more loans up to {by} than the month on screen shows.</>}
-          </Typography>}
+        <AmountField label="Amount received" value={collection.amount} onChange={value => edit("amount", value)} min={0} sx={over ? { mb: 0 } : undefined} />
+        {/* Small and to the right, right under the amount, like the one of an income. */}
+        {over && <Box className="skip-budget" sx={{ display: "flex", justifyContent: "flex-end", mb: ".25rem" }}>
+          <FormControlLabel
+            control={<Checkbox
+              onChange={e => edit("skip_budget", e.target.checked)}
+              checked={collection.skip_budget ?? false}
+              color="default"
+              sx={{ p: 0, m: "9px", mr: 0, ml: "4px", "& .MuiSvgIcon-root": { fontSize: "1rem" } }}
+            />}
+            label="Skip budget?"
+            labelPlacement="start"
+            sx={{ mr: 0, "& .MuiFormControlLabel-label": { fontSize: ".75rem" } }}
+          />
         </Box>}
         {!left?.nothing && <RecordPreview state={state} kind="collection" />}
-        {over && <FormControlLabel
-          control={<Checkbox
-            onChange={e => edit("skip_budget", e.target.checked)}
-            checked={collection.skip_budget ?? false}
-            color="default"
-            sx={{ p: 0, m: "2px 12px 0 8px", "& .MuiSvgIcon-root": { fontSize: "1.5rem" } }}
-          />}
-          label={<>
-            <Typography>Skip budget</Typography>
-            <Typography variant="caption" sx={{ display: "block", lineHeight: 1.3, color: "text.secondary" }}>The overpaid amount does not add to the budget.</Typography>
+        {/* What happens to the loan closes the numbers of the preview, under the balance and the budget. */}
+        {left && <Box className="loan-line" sx={{ mb: left.nothing ? "1rem" : ".75rem" }}>
+          {left.nothing ? <Typography variant="body2" sx={{ color: "#c62828" }}>
+            {left.person} owed nothing by {by}: a collection only pays what is dated up to it.
+          </Typography> : <>
+            {lines.map(line => <Typography key={line.key} variant="body2" sx={{ fontSize: ".8125rem", color: line.key !== "owe" && !left.partial && line.after <= 0.005 ? "#2e7d32" : "text.secondary" }}>
+              {line.key === "owe" ? <>You owe {left.person} <strong>{numberFormat(line.before, 2, "$")}</strong></> : <>
+                {line.key === "loan" ? "This loan" : line.key === "by" ? `By ${by}` : `${left.person} owes you`} {numberFormat(line.before, 2, "$")} → <strong>{numberFormat(line.after, 2, "$")}</strong>
+              </>}
+            </Typography>)}
+            {(left.over >= 0.005 || left.partial) && <Typography variant="body2" sx={{ fontSize: ".8125rem", color: left.over >= 0.005 ? "#2e7d32" : "text.secondary" }}>
+              {left.over >= 0.005 && <>Overpaid <strong>{numberFormat(left.over, 2, "$")}</strong> to income</>}
+              {left.partial && <>There may be more loans up to {by} than the month on screen shows.</>}
+            </Typography>}
           </>}
-          sx={{ width: "100%", mr: 0, mb: "1rem", alignItems: "flex-start" }} />}
+        </Box>}
         <DescriptionField placeholder="Describe your payment..." value={collection.description} onChange={value => edit("description", value)} />
       </form>
     </FormModal>

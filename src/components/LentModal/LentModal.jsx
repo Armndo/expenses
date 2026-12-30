@@ -125,7 +125,7 @@ export function LentModal({ state, setState }) {
   return (
     <FormModal
       title={title}
-      subheader={share ? "A part of an expense: its amount is changed in the expense." : "What someone owes you."}
+      subheader={share ? "A part of an expense: its amount is changed in the expense." : undefined}
       save={share ? null : loan.id ? "update" : "save"}
       onSave={save}
       onClose={close}

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { hiddenTypes, paymentFor } from "./debts"
 import { lastMonthOwed } from "./lastMonthPaid"
-import { collectedInFull, canLend, convertLoanPayload, collectionPreview, collectedBefore, suggestedAmount, whose, canShare, freeNames, collectPerson, collectRecord, collectionPayload, equalShare, lentError, lentPayload, lentTotals, ownShare, pendingByPerson, sharesError, sharesPayload, sharesSummary, splitLent, withLent } from "./lent"
+import { collectionLines, collectedInFull, canLend, convertLoanPayload, collectionPreview, collectedBefore, suggestedAmount, whose, canShare, freeNames, collectPerson, collectRecord, collectionPayload, equalShare, lentError, lentPayload, lentTotals, ownShare, pendingByPerson, sharesError, sharesPayload, sharesSummary, splitLent, withLent } from "./lent"
 import { evolutionCharts, overviewBars, overviewSources } from "./overview"
 import { expensePayload } from "./recurring"
 
@@ -237,5 +237,27 @@ describe("freeNames", () => {
   it("leaves out who another row has, not who this one has", () => {
     expect(freeNames(names, rows, 0)).toEqual(["Ana", "Caro"])
     expect(freeNames(names, rows, 2)).toEqual(["Caro"])
+  })
+})
+
+describe("collectionLines", () => {
+  const records = [
+    { id: 1, person_id: 7, person: "Ana", date: "2026-11-05", total_pending: 300, payments: [{ collection_id: 9, amount: 100 }] },
+    { id: 2, person_id: 7, person: "Ana", date: "2027-01-10", total_pending: 850, payments: [] },
+  ]
+  const lines = (collection, debts = []) => collectionLines(records, debts, collection, collectionPreview(records, collection))
+
+  it("says the record apart from all the person owes, and what is owed to them", () => {
+    expect(lines({ debt_id: 1, person_id: 7, person: "Ana", date: "2026-12-28", amount: 100 }, [{ person: "ana", total_pending: 40 }])).toEqual([
+      { key: "loan", before: 300, after: 200 },
+      { key: "owed", before: 1150, after: 1050 },
+      { key: "owe", before: 40, after: 40 },
+    ])
+    expect(lines({ person_id: 7, person: "Ana", date: "2026-12-28", amount: 100 }).map(line => line.key)).toEqual(["by", "owed"])
+    expect(lines({ person_id: 7, person: "Ana", date: "2027-01-31", amount: 100 })).toEqual([{ key: "owed", before: 1150, after: 1050 }])
+  })
+
+  it("counts back what an edited collection had paid", () => {
+    expect(lines({ id: 9, debt_id: 1, person_id: 7, person: "Ana", date: "2026-12-28", amount: 60 })[1]).toEqual({ key: "owed", before: 1250, after: 1190 })
   })
 })

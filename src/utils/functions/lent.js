@@ -370,3 +370,27 @@ export function sharesSummary(expense) {
 
   return { settled, lines: [...lines, `Your part ${numberFormat(cents(expense.amount - shares.reduce((total, share) => total + share.amount, 0)), 2, "$")}`] }
 }
+
+/**
+ * The lines that close the help of a collection, `{ key, before, after }`, counting every payment: what is collected (`loan`, one record, or
+ * `by`, the person up to the date) when it is less than all, what the person owes in all (`owed`) and what the user owes them (`owe`,
+ * which a collection does not move: the two are never netted). `left` is `collectionPreview` of the same form.
+ */
+export function collectionLines(records, debts, collection, left) {
+  if (!left || left.nothing) {
+    return []
+  }
+
+  const name = `${collection.person ?? ""}`.trim().toLowerCase()
+  const theirs = list => (list ?? []).filter(record => `${record.person ?? ""}`.trim().toLowerCase() === name)
+
+  const total = cents(theirs(records).reduce((sum, record) => sum + (record.total_pending ?? 0) + takenBy(record, collection), 0))
+  const applied = cents(left.before - left.after)
+  const owe = cents(theirs(debts).reduce((sum, record) => sum + (record.total_pending ?? 0), 0))
+
+  return [
+    total - left.before >= 0.005 && { key: collection.debt_id ? "loan" : "by", before: left.before, after: left.after },
+    { key: "owed", before: total, after: cents(Math.max(0, total - applied)) },
+    owe >= 0.005 && { key: "owe", before: owe, after: owe },
+  ].filter(Boolean)
+}
