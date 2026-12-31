@@ -1,3 +1,10 @@
+## 0.16.1 (2026-12-30)
+
+### Fix
+
+- **overview**: follow the card cutoffs in the chip of the month
+- **overview**: mark the current month and the one on screen in the evolution
+
 ## 0.16.0 (2026-12-30)
 
 ### Feat
