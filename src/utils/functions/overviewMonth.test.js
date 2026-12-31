@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { compareRows, overviewMonth } from "./overviewMonth"
+import { compareRows, countText, overviewMonth } from "./overviewMonth"
 
 const item = (key, amount, count, loans = 0) => ({ key, name: `${key}`, amount, count, loans })
 
@@ -27,8 +27,19 @@ describe("overviewMonth", () => {
     expect(overviewMonth({ ...data, sources: [{ ...sources[0], instalments: [] }], summary: { spent: 150 } }).categories).toHaveLength(1)
   })
 
+  it("says the records and the loans, or only the loans", () => {
+    expect([countText({ count: 2, loans: 17 }), countText({ count: 0, loans: 1 }), countText({ count: 3 })]).toEqual(["2 + 17 loans", "1 loan", "3"])
+  })
+
+  it("tells the loans of a source apart from the rest, but not those of the loans type, which is named after them", () => {
+    const { sources, types } = overviewMonth(data)
+
+    expect(sources[0]).toMatchObject({ count: 3 - data.sources[0].loans.length, loans: data.sources[0].loans.length })
+    expect(types.find(type => type.key === "lent")).toMatchObject({ count: data.sources[0].loans.length, loans: 0 })
+  })
+
   it("lists each source with what was lent from it", () => {
-    expect(overviewMonth(data).sources).toEqual([expect.objectContaining({ key: 7, amount: 150, count: 3 })])
+    expect(overviewMonth(data).sources).toEqual([expect.objectContaining({ key: 7, amount: 150, count: 3 - data.sources[0].loans.length, loans: data.sources[0].loans.length })])
   })
 })
 

@@ -23,4 +23,4 @@ export { canLend, collectedInFull, convertLoanPayload, canShare, collectedBefore
 export { FILTER_TYPES, activeFilterCount, emptyFilters, filterBounds, filterCounts, filterDebts, filterSources, hasFilters, loadTypes, saveTypes } from "./filters"
 export { chargesIn, expenseDelta, periodText, periodsUpTo, previewBudget, previewSource, recordEffect } from "./balancePreview"
 export { rememberPeriod } from "./rememberPeriod"
-export { compareRows, overviewMonth } from "./overviewMonth"
+export { compareRows, countText, overviewMonth } from "./overviewMonth"

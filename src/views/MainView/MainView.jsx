@@ -463,11 +463,12 @@ export function MainView({ }) {
             <MonthPicker {...shownMonth()} min={monthBounds()?.min} max={monthBounds()?.max} onSelect={selectMonth} disabled={state.editing} />
             <Button size="small" color="secondary" variant="contained" aria-label="Next month" sx={{ minWidth: 0, px: 1, height: 30 }} onClick={() => changeDate(true)} disabled={state.editing || atLastMonth}><ChevronRight fontSize="small" /></Button>
             {shownKey !== currentKey && <Button size="small" color="secondary" variant="outlined" aria-label="Go to the current month" sx={{ minWidth: 0, px: 1.25, height: 30 }} onClick={goToday} disabled={state.editing}>Today</Button>}
-            {env_name && <Chip size="small" label={env_name} title="Turn the red tint on or off" onClick={toggleTint} sx={{ background: "#c62828", color: "#fff", fontWeight: 500, "&:hover": { background: "#b71c1c" } }} />}
+            <Button size="small" color="primary" variant="contained" sx={{ height: 30 }} onClick={() => navigate("/overview")}>Overview</Button>
             <Button size="small" color="error" variant="contained" aria-label="Logout" sx={{ minWidth: 0, px: { xs: 1, sm: 1.5 }, height: 30 }} onClick={logout}>
               <Logout fontSize="small" sx={{ display: { xs: "block", sm: "none" } }} />
               <Box component="span" sx={{ display: { xs: "none", sm: "inline" } }}>Logout</Box>
             </Button>
+            {env_name && <Chip size="small" label={env_name} title="Turn the red tint on or off" onClick={toggleTint} sx={{ background: "#c62828", color: "#fff", fontWeight: 500, "&:hover": { background: "#b71c1c" } }} />}
           </Box>}
           subheader={<Box className="summary-chips" sx={{ display: "flex", flexWrap: "wrap", gap: ".5rem", mt: ".5rem" }}>
             {/* The API sends null when there is no value (before the balance start month, or with a missing
@@ -500,7 +501,6 @@ export function MainView({ }) {
           <Button size="small" variant="outlined" sx={typeButton("transfers")} startIcon={<TypeDot type="transfers" />} onClick={() => openTransferModal()}>Transfer</Button>
           {debtsAvailable(state.allDebts) && <Button size="small" variant="outlined" sx={typeButton("debts")} startIcon={<TypeDot type="debts" />} onClick={() => openDebtModal()}>Debt</Button>}
           {state.lent && <Button size="small" variant="outlined" sx={typeButton("lent")} startIcon={<TypeDot type="lent" />} onClick={() => openLentModal()}>Loan</Button>}
-          <Button size="small" color="primary" variant="contained" onClick={() => navigate("/overview")}>Overview</Button>
           <Button size="small" color="secondary" variant="outlined" onClick={() => setState(prev => ({ ...prev, manageModal: true }))} disabled={state.editing}>Manage</Button>
           <Button size="small" color="info" variant={!state.simple ? "outlined" : "contained"} onClick={changeMode} disabled={state.editing}>{state.simple ? "advanced" : "simple"}</Button>
         </CardActions>

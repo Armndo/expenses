@@ -1,7 +1,7 @@
 import { FromSelect } from "@/components/Evolution/FromSelect"
 import { Pill } from "@/components/OverviewMonth/Pill"
 import { BUDGET_COLORS, budgetColor, chartAxis, compactMoney, evolutionCharts, numberFormat, standardDate, logScale, unlogScale, monthLabel } from "@/utils/functions"
-import { Box, Typography } from "@mui/material"
+import { Box, Typography, useMediaQuery } from "@mui/material"
 import { useMemo, useState } from "react"
 import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
 
@@ -110,8 +110,9 @@ function EvolutionChart({ chart, now, shown, selected, onSelect, log, linearNote
     }
   }
 
-  // A month every so many, counted from the last one.
-  const every = Math.ceil(data.length / (phone ? 6 : 12))
+  // A month every so many, counted from the last one; fewer where the chart is narrow.
+  const narrow = useMediaQuery("(max-width: 1199.95px)")
+  const every = Math.ceil(data.length / (phone || narrow ? 6 : 12))
   const months = data.filter((item, index) => (data.length - 1 - index) % every === 0).map(item => item.month)
   const xAxis = padding => <XAxis dataKey="month" tick={{ fontSize: 11 }} ticks={months} interval={0} padding={padding} />
   const yAxis = axis

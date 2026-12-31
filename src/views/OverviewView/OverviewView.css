@@ -24,13 +24,30 @@
   gap: 0 36px;
 }
 
-@media (min-width: 1200px) {
-  .overview-page .categories { grid-template-columns: minmax(0, 1fr) 400px; }
+/* Side by side on every desktop, as in the design; only a phone (below 900px) stacks them. */
+@media (min-width: 900px) {
+  .overview-page .categories { grid-template-columns: minmax(0, 1fr) 260px; gap: 0 24px; }
   .overview-page .pie { order: 0; width: auto; position: sticky; top: 12px; margin-top: 28px; }
+  .overview-page .sources { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px; }
+  /* Each table has half of the width: narrower columns leave room for the bar. */
+  .overview-page .sources { --columns: 138px minmax(0, 1fr) 76px 40px 70px; }
+}
+
+/* A narrow desktop: smaller text and columns, so the bars still say something. */
+@media (min-width: 900px) and (max-width: 1199.95px) {
+  .overview-page { --columns: 170px minmax(0, 1fr) 80px 40px 72px; }
+  .overview-page .sources { --columns: 128px minmax(0, 1fr) 76px 36px 60px; }
+  .overview-page .compare-row:not(.compare-head) { gap: 6px; font-size: .8rem; }
+  .overview-page .compare-head { gap: 6px; }
+}
+
+@media (min-width: 1200px) {
+  .overview-page .categories { grid-template-columns: minmax(0, 1fr) 340px; gap: 0 36px; }
 }
 
 @media (min-width: 1400px) {
-  .overview-page .sources { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .overview-page .categories { grid-template-columns: minmax(0, 1fr) 400px; }
+  .overview-page .sources { gap: 0 36px; --columns: 200px minmax(0, 1fr) 92px 46px 96px; }
 }
 
 .compare-row {

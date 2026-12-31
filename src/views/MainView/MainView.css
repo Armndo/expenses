@@ -237,7 +237,7 @@ td {
     padding-right: 5px;
   }
 
-  /* Four equal columns for the buttons (seven do not fit in one line), so the grid is the same in simple and advanced mode. */
+  /* Four equal columns for the buttons (they do not fit in one line), so the grid is the same in simple and advanced mode. */
   .main-actions {
     display: grid !important;
     grid-template-columns: repeat(4, 1fr);

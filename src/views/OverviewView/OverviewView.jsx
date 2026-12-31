@@ -4,9 +4,9 @@ import { Evolution } from "@/components/Evolution/Evolution"
 import { CategoryPie } from "@/components/OverviewMonth/CategoryPie"
 import { CompareList } from "@/components/OverviewMonth/CompareList"
 import { Pill } from "@/components/OverviewMonth/Pill"
-import { compareRows, monthLabel, numberFormat, overviewMonth, standardDate } from "@/utils/functions"
-import { ArrowBack, ChevronLeft, ChevronRight } from "@mui/icons-material"
-import { Box, Button, Card, Chip, Tab, Tabs, Typography, useMediaQuery } from "@mui/material"
+import { CHIP_COLORS, compareRows, monthLabel, numberFormat, overviewMonth, standardDate } from "@/utils/functions"
+import { ChevronLeft, ChevronRight } from "@mui/icons-material"
+import { Box, Button, Card, Chip, Tab, Tabs, Tooltip, Typography, useMediaQuery } from "@mui/material"
 import axios from "axios"
 import { useEffect, useRef, useState } from "react"
 import { useNavigate } from "react-router-dom"
@@ -25,23 +25,46 @@ function addMonths(key, by) {
   return standardDate(new Date(year, month - 1 + by, 1)).slice(0, 7)
 }
 
-/** The figures of the month: income and what is left of it, spent, what was paid and collected back, and the change against the month before. */
-function Figures({ summary, previous, previousKey, inProgress }) {
+function signColor(value) {
+  return value < 0 ? "#c62828" : "#2e7d32"
+}
+
+/**
+ * A chip of the header: filled with `background`, or outlined in `color`. It has no label, so its tooltip says what it is;
+ * on a touch screen a tap shows it.
+ */
+function Figure({ title, label, background, color }) {
+  return <Tooltip title={title} enterTouchDelay={0} leaveTouchDelay={3000}>
+    <Chip size="small" variant={background ? "filled" : "outlined"} sx={background ? { background } : { color, borderColor: color }} label={label} />
+  </Tooltip>
+}
+
+/**
+ * The figures of the month, as chips in one row: spent and its change against the month before, income and what is left of
+ * it, what paid debts, what was collected back, and the budget (what was carried and what is left).
+ */
+function Figures({ summary, previous, previousKey }) {
   const net = summary.income - summary.spent
   const change = previous && summary.spent - previous.spent
+  const same = previous && Math.abs(change) < 0.005
   const percent = previous && Math.abs(previous.spent) >= 0.005 ? ` (${numberFormat(Math.abs(change / previous.spent) * 100, 0)}%)` : ""
   const [year, month] = previousKey.split("-").map(Number)
   // The year is only said when it is not the one of the month on screen (January against December).
   const previousName = month === 12 ? `${MONTHS[month - 1]} ${year}` : MONTHS[month - 1]
+  const some = value => Math.abs(value ?? 0) >= 0.005
+  // `summary-chips` is the class of the chips of the main view (smaller and closer on a phone, in `MainView.css`).
+  const row = { display: "flex", flexWrap: "wrap", gap: ".5rem" }
 
-  return <Box sx={{ ml: { md: "auto" }, textAlign: { md: "right" }, width: { xs: "100%", md: "auto" }, color: "#757575", fontSize: ".85rem" }}>
-    <div>Income <b style={{ color: "#2e7d32" }}>{money(summary.income)}</b> · Net <b style={{ color: net < 0 ? "#c62828" : "#2e7d32" }}>{net > 0 && "+"}{money(net)}</b></div>
-    <Box sx={{ color: "text.primary", fontSize: "1rem" }}>Spent <Box component="b" sx={{ fontSize: "1.75rem" }}>{money(summary.spent)}</Box></Box>
-    {Math.abs(summary.collected ?? 0) >= 0.005 && <div>Paid {money(summary.spent + summary.collected)} − collected back {money(summary.collected)}</div>}
-    {previous && <Box sx={{ color: Math.abs(change) < 0.005 ? "#757575" : change > 0 ? "#c62828" : "#2e7d32" }}>
-      {Math.abs(change) < 0.005 ? `= same as ${previousName}` : `${change > 0 ? "▲" : "▼"} ${money(Math.abs(change))}${percent} vs ${previousName}`}
-      {inProgress && <Chip size="small" variant="outlined" label="month in progress" sx={{ ml: ".4rem", height: 20 }} />}
-    </Box>}
+  return <Box className="summary-chips" sx={row}>
+    <Figure title="Spent" label={money(summary.spent)} background={CHIP_COLORS.spent} />
+    {previous && <Figure title={same ? `Same as ${previousName}` : `Against ${previousName}`} color={same ? "#757575" : change > 0 ? "#c62828" : "#2e7d32"}
+      label={same ? "=" : `${change > 0 ? "▲" : "▼"} ${money(Math.abs(change))}${percent}`} />}
+    <Figure title="Income" label={money(summary.income)} background={CHIP_COLORS.debit} />
+    <Figure title="Net" label={`${net > 0 ? "+" : ""}${money(net)}`} color={signColor(net)} />
+    {some(summary.debt_payments) && <Figure title="Debt payments" label={money(summary.debt_payments)} background={CHIP_COLORS.debtPaid} />}
+    {some(summary.collected) && <Figure title="Collected" label={money(summary.collected)} background={CHIP_COLORS.collected} />}
+    {summary.budget_left != null && some(summary.budget_carry) && <Figure title="Budget carried over from the previous months" label={money(summary.budget_carry)} color={signColor(summary.budget_carry)} />}
+    {summary.budget_left != null && <Figure title="Budget" label={money(summary.budget_left)} background={summary.budget_left < 0 ? CHIP_COLORS.budgetOver : CHIP_COLORS.budget} />}
   </Box>
 }
 
@@ -215,18 +238,21 @@ export function OverviewView() {
     </>
   }
 
-  return <Box className="overview-page" sx={{ p: { xs: ".5rem", sm: "1rem" } }}>
-    <Card elevation={5} sx={{ borderRadius: "1rem", p: { xs: "1rem", sm: "1.5rem" }, maxWidth: 1400, mx: "auto" }}>
-      <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: { xs: ".5rem", sm: "1rem" }, borderBottom: "1px solid #eee", pb: ".75rem" }}>
-        <Button size="small" color="success" variant="outlined" startIcon={<ArrowBack />} onClick={() => navigate("/")}>Back</Button>
-        <Box sx={{ display: "flex", alignItems: "center", gap: ".25rem" }}>
+  return <Box className="overview-page" sx={{ p: "1rem" }}>
+    {/* The same margin, width and padding as the card of the main view. */}
+    <Card elevation={5} sx={{ borderRadius: "1rem", p: "1rem" }}>
+      <Box sx={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: ".5rem", borderBottom: "1px solid #eee", pb: ".75rem" }}>
+        <Box sx={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: { xs: ".25rem", sm: ".5rem" } }}>
           <Button size="small" color="secondary" variant="contained" aria-label="Previous month" sx={{ minWidth: 0, px: 1, height: 30 }} onClick={() => step(-1)} disabled={Boolean(range) && key <= range.min}><ChevronLeft fontSize="small" /></Button>
           <MonthPicker year={year} month={month - 1} min={range?.min} max={range?.max} onSelect={selectMonth} />
           <Button size="small" color="secondary" variant="contained" aria-label="Next month" sx={{ minWidth: 0, px: 1, height: 30 }} onClick={() => step(1)} disabled={Boolean(range) && key >= range.max}><ChevronRight fontSize="small" /></Button>
           {key !== standardDate().slice(0, 7) && <Button size="small" color="secondary" variant="outlined" aria-label="Go to the current month" sx={{ minWidth: 0, px: 1.25, height: 30 }} onClick={goToday}>Today</Button>}
+          {/* Where the main view has `Overview`, so everything stays in the same place on both screens. */}
+          <Button size="small" color="primary" variant="contained" sx={{ height: 30 }} onClick={() => navigate("/")}>Records</Button>
+          {shownKey === standardDate().slice(0, 7) && <Chip size="small" variant="outlined" label="in progress" />}
+          {env_name && <Chip size="small" label={env_name} sx={{ background: "#c62828", color: "#fff", fontWeight: 500 }} />}
         </Box>
-        {env_name && <Chip size="small" label={env_name} sx={{ background: "#c62828", color: "#fff", fontWeight: 500 }} />}
-        {data?.summary && <Figures summary={data.summary} previous={compare ? state.previous.summary : null} previousKey={before} inProgress={shownKey === standardDate().slice(0, 7)} />}
+        {data?.summary && <Figures summary={data.summary} previous={compare ? state.previous.summary : null} previousKey={before} />}
       </Box>
       {phone && <Tabs value={tab} onChange={(event, value) => remember("overviewTab", value, setTab)} variant="fullWidth">
         <Tab label="Month" value="month" />

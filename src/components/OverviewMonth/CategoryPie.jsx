@@ -1,4 +1,4 @@
-import { numberFormat } from "@/utils/functions"
+import { countText, numberFormat } from "@/utils/functions"
 import { Box } from "@mui/material"
 
 const SIZE = 360
@@ -36,7 +36,7 @@ export function CategoryPie({ rows, byAmount, hover, pin, onHover, onPick, singl
     </svg>
     <Box sx={{ textAlign: "center", fontSize: ".85rem", color: "#555", minHeight: "1.3rem", mt: ".25rem" }}>
       {labels.map(row => <Box key={row.key} sx={row.key === pin ? { fontWeight: 700, color: "var(--pin)" } : undefined}>
-        {row.alias} {row.name} · {numberFormat(row.value, byAmount ? 2 : 0, byAmount ? "$" : "")} · {numberFormat(row.share * 100, 1)}%
+        {row.alias} {row.name} · {byAmount ? numberFormat(row.value, 2, "$") : countText(row)} · {numberFormat(row.share * 100, 1)}%
       </Box>)}
     </Box>
   </Box>

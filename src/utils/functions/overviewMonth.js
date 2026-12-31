@@ -8,9 +8,20 @@ import { withRecurring } from "./recurring"
  * comparison of each with the month before.
  */
 
-/** A source or a type of `overviewSources` as a row of the lists. */
-function row({ id, name, alias, color, expenses_count: count, expenses_sum_amount: amount }) {
-  return { key: id, name, alias, color, amount, count }
+/** The number of expenses of a row, and its loans told apart; only the loans when it has nothing else. */
+export function countText(item) {
+  if (!item.loans) {
+    return `${item.count}`
+  }
+
+  const loans = `${item.loans} loan${item.loans === 1 ? "" : "s"}`
+
+  return item.count ? `${item.count} + ${loans}` : loans
+}
+
+/** A source or a type of `overviewSources` as a row of the lists, with its `loans` told apart from the rest of its records. */
+function row({ id, name, alias, color, expenses_count: count, expenses_sum_amount: amount }, loans) {
+  return { key: id, name, alias, color, amount, count: count - loans, loans }
 }
 
 /**
@@ -56,8 +67,9 @@ export function overviewMonth(data) {
 
   return {
     categories: none ? [...categories, none] : categories,
-    sources: bySource.items.map(row),
-    types: bySource.types.map(row),
+    sources: bySource.items.map(item => row(item, data.sources.find(source => source.id === item.id)?.loans?.length ?? 0)),
+    // No type mixes loans with anything else, and the one of the loans is already named after them.
+    types: bySource.types.map(type => row(type, 0)),
     missing: bySource.missing,
   }
 }
