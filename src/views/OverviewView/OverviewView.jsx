@@ -8,7 +8,7 @@ import { CHIP_COLORS, compareRows, monthLabel, numberFormat, overviewMonth, stan
 import { ChevronLeft, ChevronRight } from "@mui/icons-material"
 import { Box, Button, Card, Chip, Tab, Tabs, Tooltip, Typography, useMediaQuery } from "@mui/material"
 import axios from "axios"
-import { useEffect, useLayoutEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useNavigate } from "react-router-dom"
 import "./OverviewView.css"
 
@@ -88,26 +88,6 @@ export function OverviewView() {
   const months = useRef(new Map())
   const [history, setHistory] = useState({ loading: true, error: false, months: [] })
   const historyAsked = useRef(false)
-
-  // The column of the names, the same in the three lists, is as wide as the longest one. It is measured again after every
-  // render and when the window changes, since the size of the text does too.
-  const page = useRef(null)
-
-  useLayoutEffect(() => {
-    function fit() {
-      const widths = [...page.current.querySelectorAll(".compare-row .name > span")].map(name => name.offsetWidth)
-
-      if (widths.length > 0) {
-        // The column also holds the left padding of the row (`.compare-row`, 12px).
-        page.current.style.setProperty("--name", `${Math.max(...widths) + 13}px`)
-      }
-    }
-
-    fit()
-    window.addEventListener("resize", fit)
-
-    return () => window.removeEventListener("resize", fit)
-  })
 
   const key = date.slice(0, 7)
   const previousKey = addMonths(key, -1)
@@ -258,7 +238,7 @@ export function OverviewView() {
     </>
   }
 
-  return <Box ref={page} className="overview-page" sx={{ p: "1rem" }}>
+  return <Box className="overview-page" sx={{ p: "1rem" }}>
     {/* The same margin, width and padding as the card of the main view. */}
     <Card elevation={5} sx={{ borderRadius: "1rem", p: "1rem" }}>
       <Box sx={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: ".5rem", borderBottom: "1px solid #eee", pb: ".75rem" }}>

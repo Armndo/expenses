@@ -2,9 +2,8 @@
   font-family: Roboto, Arial, sans-serif;
   --pin: #9c27b0;
   --pin-bg: #f3e5f5;
-  /* The same columns in the three lists (all have half of the width), so their bars and figures measure the same. `--name` is
-     the longest name of the three (`OverviewView`); it only gives way where there is no room left for the bar. */
-  --columns: minmax(0, var(--name, 200px)) minmax(40px, 1fr) 96px 46px 100px;
+  /* The same columns in the three lists (all have half of the width on desktop), so their bars and figures measure the same. */
+  --columns: minmax(0, 1fr) 96px 46px 100px;
 }
 
 .overview-page .categories {
@@ -36,7 +35,7 @@
 
 /* A narrow desktop: smaller text and columns, so the bars still say something. */
 @media (min-width: 900px) and (max-width: 1199.95px) {
-  .overview-page { --columns: minmax(0, var(--name, 170px)) minmax(40px, 1fr) 84px 40px 98px; }
+  .overview-page { --columns: minmax(0, 1fr) 84px 38px 96px; }
   .overview-page .compare { column-gap: 6px; }
   .overview-page .compare-row:not(.compare-head) { font-size: .8rem; }
 }
@@ -59,8 +58,10 @@
   grid-column: 1 / -1;
   grid-template-columns: subgrid;
   align-items: center;
+  position: relative;
   height: 25px;
-  padding: 0 8px 0 12px;
+  margin-bottom: 2px;
+  padding: 0 14px 0 12px;
   white-space: nowrap;
   font-size: .9rem;
   border-radius: 4px;
@@ -77,12 +78,23 @@
 .compare-row .up, .compare-row .negative-text { color: #c62828; }
 .compare-row .down { color: #2e7d32; }
 .compare-row .same { color: #757575; }
-.compare-row .track i { display: block; height: 10px; min-width: 2px; border-radius: 3px; }
-.compare-row .track i.negative { outline: 2px solid #c62828; }
+/* The bar goes behind the row: a faint fill of the colour of the row (`--bar`) with a somewhat stronger line under it. */
+.compare-row .track { position: absolute; top: 1px; bottom: 1px; left: 8px; right: 8px; }
+.compare-row .track i {
+  display: block;
+  height: 100%;
+  min-width: 2px;
+  border-radius: 4px;
+  background: linear-gradient(to top, color-mix(in srgb, var(--bar) 60%, transparent) 3px, color-mix(in srgb, var(--bar) 30%, transparent) 3px);
+}
+.compare-row .track i.negative { outline: 1px solid color-mix(in srgb, #c62828 50%, transparent); }
+/* Above the bar: the name comes before it in the row and would be painted under it. */
+.compare-row > span:not(.track) { position: relative; z-index: 1; }
 
 .compare-head {
   height: 30px;
   align-items: end;
+  margin-bottom: 0;
   padding-bottom: 4px;
   font-size: .7rem;
   color: #888;
@@ -93,40 +105,21 @@
 .compare-title { margin-left: -12px; }
 .compare-title.big { font-size: 1.05rem; font-weight: 700; color: #212121; text-transform: none; }
 
-/* Phone: one column for each figure and the bar behind the row. */
+/* Phone: each list as wide as the screen, with taller rows. */
 @media (max-width: 899.95px) {
   .overview-page { --columns: minmax(0, 1fr) max-content max-content max-content; }
   .overview-page .compare { column-gap: 6px; }
 
   .compare-row {
-    position: relative;
     height: 32px;
     margin-bottom: 3px;
-    padding: 0 14px 0 12px;
     font-size: .8rem;
   }
 
-  .compare-row .track { position: absolute; top: 1px; bottom: 1px; left: 8px; right: 8px; }
-  .compare-row .track i { height: 100%; opacity: .32; border-radius: 4px; }
-  /* Above the bar: the name comes before it in the row and would be painted under it. */
-  .compare-row > span:not(.track) { position: relative; z-index: 1; }
   .compare-row .delta { font-size: .75rem; }
   .compare-row.zero { height: 29px; margin-bottom: 1px; }
   .compare-row.zero > span { opacity: .75; }
   .compare-head { height: 22px; margin-bottom: 0; }
   /* The title is the heading above the list: the cell stays, empty, so that the columns do not move. */
   .compare-title, .compare-title.big { visibility: hidden; font-size: .7rem; }
-}
-
-/* Too narrow for two lists with a column for the bar (and the longest name): the bar goes behind the row, as on a phone. */
-@media (min-width: 900px) and (max-width: 1099.95px) {
-  .overview-page { --columns: minmax(0, 1fr) 84px 38px 96px; }
-
-  /* More room on the right, so that a big change does not reach the end of the bar. */
-  .compare-row { position: relative; margin-bottom: 2px; padding-right: 14px; }
-  .compare-row .track { position: absolute; top: 1px; bottom: 1px; left: 8px; right: 8px; }
-  .compare-row .track i { height: 100%; opacity: .32; border-radius: 4px; }
-  /* Above the bar: the name comes before it in the row and would be painted under it. */
-  .compare-row > span:not(.track) { position: relative; z-index: 1; }
-  .compare-head { margin-bottom: 0; }
 }
