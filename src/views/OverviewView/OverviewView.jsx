@@ -4,7 +4,7 @@ import { Evolution } from "@/components/Evolution/Evolution"
 import { CategoryPie } from "@/components/OverviewMonth/CategoryPie"
 import { CompareList } from "@/components/OverviewMonth/CompareList"
 import { Pill } from "@/components/OverviewMonth/Pill"
-import { CHIP_COLORS, compareRows, monthLabel, numberFormat, overviewMonth, standardDate } from "@/utils/functions"
+import { CHIP_COLORS, compareRows, monthLabel, numberFormat, overviewMonth, monthStatus, standardDate } from "@/utils/functions"
 import { ChevronLeft, ChevronRight } from "@mui/icons-material"
 import { Box, Button, Card, Chip, Tab, Tabs, Tooltip, Typography, useMediaQuery } from "@mui/material"
 import axios from "axios"
@@ -270,7 +270,7 @@ export function OverviewView() {
           {headerKey !== standardDate().slice(0, 7) && <Button size="small" color="secondary" variant="outlined" aria-label="Go to the current month" sx={{ minWidth: 0, px: 1.25, height: 30 }} onClick={goToday}>Today</Button>}
           {/* Where the main view has `Overview`, so everything stays in the same place on both screens. */}
           <Button size="small" color="primary" variant="contained" sx={{ height: 30 }} onClick={() => navigate("/")}>Records</Button>
-          {headerKey >= standardDate().slice(0, 7) && <Chip size="small" variant="outlined" label={headerKey === standardDate().slice(0, 7) ? "in progress" : "projected"} />}
+          {data?.sources && <Chip size="small" variant="outlined" label={monthStatus(headerKey, data.sources, standardDate())} />}
           {env_name && <Chip size="small" label={env_name} sx={{ background: "#c62828", color: "#fff", fontWeight: 500 }} />}
         </Box>
         {!entering && data?.summary && <Figures summary={data.summary} previous={compare ? state.previous.summary : null} previousKey={before} />}

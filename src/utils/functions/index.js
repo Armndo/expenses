@@ -24,3 +24,4 @@ export { FILTER_TYPES, activeFilterCount, emptyFilters, filterBounds, filterCoun
 export { chargesIn, expenseDelta, periodText, periodsUpTo, previewBudget, previewSource, recordEffect } from "./balancePreview"
 export { rememberPeriod } from "./rememberPeriod"
 export { compareRows, countText, overviewMonth } from "./overviewMonth"
+export { monthStatus } from "./monthStatus"
