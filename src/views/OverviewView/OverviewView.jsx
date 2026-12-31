@@ -75,7 +75,6 @@ export function OverviewView() {
   const [date, setDate] = useState(() => localStorage.getItem("date") ?? standardDate())
   const [state, setState] = useState({ loading: true, error: false, data: null, previous: null, month: null })
   const [byAmount, setByAmount] = useState(() => localStorage.getItem("byAmount") !== "false")
-  const [byType, setByType] = useState(() => localStorage.getItem("sourcesByType") === "true")
   const [tab, setTab] = useState(() => localStorage.getItem("overviewTab") === "evolution" ? "evolution" : "month")
   const [evolutionAll, setEvolutionAll] = useState(() => localStorage.getItem("evolutionAll") === "true")
   const [evolutionLog, setEvolutionLog] = useState(() => localStorage.getItem("evolutionLog") === "true")
@@ -228,12 +227,9 @@ export function OverviewView() {
       {now.missing.length > 0 && <Typography variant="caption" color="error">
         Left out, with no exchange rate: {now.missing.map(source => `${source.name} (${source.currency})`).join(", ")}.
       </Typography>}
-      {phone && <Box sx={{ display: "flex", justifyContent: "center" }}>
-        <Pill options={["By Source", "By Type"]} value={!byType} onChange={value => remember("sourcesByType", !value, setByType)} />
-      </Box>}
       <div className="sources">
-        {(!phone || !byType) && <CompareList title="By Source" rows={sources.rows} {...columns} />}
-        {(!phone || byType) && <CompareList title="By Type" rows={types.rows} {...columns} />}
+        <CompareList title="By Source" rows={sources.rows} {...columns} />
+        <CompareList title="By Type" rows={types.rows} {...columns} />
       </div>
     </>
   }
@@ -249,7 +245,7 @@ export function OverviewView() {
           {key !== standardDate().slice(0, 7) && <Button size="small" color="secondary" variant="outlined" aria-label="Go to the current month" sx={{ minWidth: 0, px: 1.25, height: 30 }} onClick={goToday}>Today</Button>}
           {/* Where the main view has `Overview`, so everything stays in the same place on both screens. */}
           <Button size="small" color="primary" variant="contained" sx={{ height: 30 }} onClick={() => navigate("/")}>Records</Button>
-          {shownKey === standardDate().slice(0, 7) && <Chip size="small" variant="outlined" label="in progress" />}
+          {shownKey >= standardDate().slice(0, 7) && <Chip size="small" variant="outlined" label={shownKey === standardDate().slice(0, 7) ? "in progress" : "projected"} />}
           {env_name && <Chip size="small" label={env_name} sx={{ background: "#c62828", color: "#fff", fontWeight: 500 }} />}
         </Box>
         {data?.summary && <Figures summary={data.summary} previous={compare ? state.previous.summary : null} previousKey={before} />}

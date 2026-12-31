@@ -122,4 +122,8 @@
   .compare-head { height: 22px; margin-bottom: 0; }
   /* The title is the heading above the list: the cell stays, empty, so that the columns do not move. */
   .compare-title, .compare-title.big { visibility: hidden; font-size: .7rem; }
+  /* The two lists of the sources go one after the other: each says which it is, and they share their columns. */
+  .overview-page .sources { grid-template-columns: var(--columns); column-gap: 6px; }
+  .overview-page .sources .compare { grid-column: 1 / -1; grid-template-columns: subgrid; }
+  .overview-page .sources .compare-title { visibility: visible; }
 }
