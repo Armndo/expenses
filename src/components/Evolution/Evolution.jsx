@@ -212,17 +212,13 @@ function EvolutionChart({ chart, now, shown, log, hovered, onHover }) {
   </Box>
 }
 
-/**
- * How the charts are laid out, by the width of the window: on a desktop Spent takes the two columns of the first row and
- * Balance and Debit, and Instalments and Budget go side by side in the next one; one column on a phone.
- */
+/** The charts go two by two on a desktop and in one column on a phone. */
 const EVOLUTION_GRID = {
   display: "grid",
   gap: "1.5rem 1rem",
   gridTemplateColumns: "minmax(0, 1fr)",
   "@media (min-width: 720px)": {
     gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
-    "& > :first-of-type": { gridColumn: "span 2" },
   },
 }
 

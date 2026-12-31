@@ -19,6 +19,14 @@ describe("overviewMonth", () => {
     expect(overviewMonth(data).categories).toEqual([expect.objectContaining({ key: 1, amount: 150, count: 1, loans: 2 })])
   })
 
+  it("adds a row for what was spent without a category, so the list adds up to what was spent", () => {
+    const sources = [{ ...data.sources[0], expenses: [{ id: 1, amount: 100, category_id: 1 }], instalments: [{ id: 4, amount: 90, instalments: 9, category_id: null }] }]
+    const { categories } = overviewMonth({ ...data, sources, summary: { spent: 160 } })
+
+    expect(categories.at(-1)).toMatchObject({ key: "none", amount: 10, count: 1, loans: 0 })
+    expect(overviewMonth({ ...data, sources: [{ ...sources[0], instalments: [] }], summary: { spent: 150 } }).categories).toHaveLength(1)
+  })
+
   it("lists each source with what was lent from it", () => {
     expect(overviewMonth(data).sources).toEqual([expect.objectContaining({ key: 7, amount: 150, count: 3 })])
   })

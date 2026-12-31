@@ -13,6 +13,25 @@ function row({ id, name, alias, color, expenses_count: count, expenses_sum_amoun
   return { key: id, name, alias, color, amount, count }
 }
 
+/**
+ * What was spent without a category (old records, a loan with none): what `spent` has over the sum of the categories, so that
+ * the list and the pie add up to it. `null` when there is nothing of the kind.
+ */
+function uncategorized(data, categories, loans) {
+  if (!data.summary) {
+    return null
+  }
+
+  const amount = Math.round((data.summary.spent - categories.reduce((sum, category) => sum + category.amount, 0)) * 100) / 100
+  const without = item => item.category_id === null || item.category_id === undefined
+  const count = data.sources.reduce((sum, source) => sum + [...source.expenses, ...source.instalments].filter(without).length, 0)
+  const lent = (loans.null ?? 0) + (loans.undefined ?? 0)
+
+  return Math.abs(amount) < 0.005 && count === 0 && lent === 0
+    ? null
+    : { key: "none", name: "No category", alias: "❔", color: "#bdbdbd", disabled: false, amount, count, loans: lent }
+}
+
 export function overviewMonth(data) {
   const loans = {}
 
@@ -22,18 +41,21 @@ export function overviewMonth(data) {
 
   const bySource = overviewSources(withLent(withDebtPayments(withRecurring(data.sources))), data.rates)
 
+  const categories = data.categories.map(category => ({
+    key: category.id,
+    name: category.name,
+    alias: category.alias,
+    color: category.color,
+    disabled: Boolean(category.disabled),
+    // In pesos, with the loans added and the collections taken off (the API does it).
+    amount: +category.expenses_sum_amount,
+    count: +category.expenses_count,
+    loans: loans[category.id] ?? 0,
+  }))
+  const none = uncategorized(data, categories, loans)
+
   return {
-    categories: data.categories.map(category => ({
-      key: category.id,
-      name: category.name,
-      alias: category.alias,
-      color: category.color,
-      disabled: Boolean(category.disabled),
-      // In pesos, with the loans added and the collections taken off (the API does it).
-      amount: +category.expenses_sum_amount,
-      count: +category.expenses_count,
-      loans: loans[category.id] ?? 0,
-    })),
+    categories: none ? [...categories, none] : categories,
     sources: bySource.items.map(row),
     types: bySource.types.map(row),
     missing: bySource.missing,

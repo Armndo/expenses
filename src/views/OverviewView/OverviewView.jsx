@@ -38,8 +38,8 @@ function Figures({ summary, previous, previousKey, inProgress }) {
     <div>Income <b style={{ color: "#2e7d32" }}>{money(summary.income)}</b> · Net <b style={{ color: net < 0 ? "#c62828" : "#2e7d32" }}>{net > 0 && "+"}{money(net)}</b></div>
     <Box sx={{ color: "text.primary", fontSize: "1rem" }}>Spent <Box component="b" sx={{ fontSize: "1.75rem" }}>{money(summary.spent)}</Box></Box>
     {Math.abs(summary.collected ?? 0) >= 0.005 && <div>Paid {money(summary.spent + summary.collected)} − collected back {money(summary.collected)}</div>}
-    {previous && <Box sx={{ color: change > 0 ? "#c62828" : "#2e7d32" }}>
-      {change > 0 ? "▲" : "▼"} {money(Math.abs(change))}{percent} vs {previousName}
+    {previous && <Box sx={{ color: Math.abs(change) < 0.005 ? "#757575" : change > 0 ? "#c62828" : "#2e7d32" }}>
+      {Math.abs(change) < 0.005 ? `= same as ${previousName}` : `${change > 0 ? "▲" : "▼"} ${money(Math.abs(change))}${percent} vs ${previousName}`}
       {inProgress && <Chip size="small" variant="outlined" label="month in progress" sx={{ ml: ".4rem", height: 20 }} />}
     </Box>}
   </Box>
@@ -103,6 +103,13 @@ export function OverviewView() {
     const [year, month] = addMonths(key, by).split("-").map(Number)
 
     selectMonth(year, month - 1)
+  }
+
+  /** Back to the current month, without the arrows or the calendar. */
+  function goToday() {
+    const now = new Date()
+
+    selectMonth(now.getFullYear(), now.getMonth())
   }
 
   function remember(name, value, set) {
@@ -178,6 +185,7 @@ export function OverviewView() {
           <Button size="small" color="secondary" variant="contained" aria-label="Previous month" sx={{ minWidth: 0, px: 1, height: 30 }} onClick={() => step(-1)} disabled={Boolean(range) && key <= range.min}><ChevronLeft fontSize="small" /></Button>
           <MonthPicker year={year} month={month - 1} min={range?.min} max={range?.max} onSelect={selectMonth} />
           <Button size="small" color="secondary" variant="contained" aria-label="Next month" sx={{ minWidth: 0, px: 1, height: 30 }} onClick={() => step(1)} disabled={Boolean(range) && key >= range.max}><ChevronRight fontSize="small" /></Button>
+          {key !== standardDate().slice(0, 7) && <Button size="small" color="secondary" variant="outlined" aria-label="Go to the current month" sx={{ minWidth: 0, px: 1.25, height: 30 }} onClick={goToday}>Today</Button>}
         </Box>
         {env_name && <Chip size="small" label={env_name} sx={{ background: "#c62828", color: "#fff", fontWeight: 500 }} />}
         {data?.summary && <Figures summary={data.summary} previous={compare ? state.previous.summary : null} previousKey={before} inProgress={shownKey === standardDate().slice(0, 7)} />}
