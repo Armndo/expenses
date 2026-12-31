@@ -14,7 +14,7 @@ function Delta({ delta, byAmount }) {
   }
 
   if (Math.abs(delta) < 0.005) {
-    return "="
+    return <span className="same">=</span>
   }
 
   return <span className={delta > 0 ? "up" : "down"}>{delta > 0 ? "▲" : "▼"} {text(Math.abs(delta), byAmount)}</span>

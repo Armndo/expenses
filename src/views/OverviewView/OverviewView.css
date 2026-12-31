@@ -2,7 +2,7 @@
   font-family: Roboto, Arial, sans-serif;
   --pin: #9c27b0;
   --pin-bg: #f3e5f5;
-  --columns: 200px minmax(0, 1fr) 92px 46px 96px;
+  --columns: 200px minmax(0, 1fr) max-content max-content max-content;
 }
 
 .overview-page .categories {
@@ -30,15 +30,15 @@
   .overview-page .pie { order: 0; width: auto; position: sticky; top: 12px; margin-top: 28px; }
   .overview-page .sources { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px; }
   /* Each table has half of the width: narrower columns leave room for the bar. */
-  .overview-page .sources { --columns: 138px minmax(0, 1fr) 76px 40px 70px; }
+  .overview-page .sources { --columns: max-content minmax(0, 1fr) max-content max-content max-content; }
 }
 
 /* A narrow desktop: smaller text and columns, so the bars still say something. */
 @media (min-width: 900px) and (max-width: 1199.95px) {
-  .overview-page { --columns: 170px minmax(0, 1fr) 80px 40px 72px; }
-  .overview-page .sources { --columns: 128px minmax(0, 1fr) 76px 36px 60px; }
-  .overview-page .compare-row:not(.compare-head) { gap: 6px; font-size: .8rem; }
-  .overview-page .compare-head { gap: 6px; }
+  .overview-page { --columns: 170px minmax(0, 1fr) max-content max-content max-content; }
+  .overview-page .sources { --columns: max-content minmax(0, 1fr) max-content max-content max-content; }
+  .overview-page .compare { column-gap: 6px; }
+  .overview-page .compare-row:not(.compare-head) { font-size: .8rem; }
 }
 
 @media (min-width: 1200px) {
@@ -47,13 +47,21 @@
 
 @media (min-width: 1400px) {
   .overview-page .categories { grid-template-columns: minmax(0, 1fr) 400px; }
-  .overview-page .sources { gap: 0 36px; --columns: 200px minmax(0, 1fr) 92px 46px 96px; }
+  .overview-page .sources { gap: 0 36px; --columns: 200px minmax(0, 1fr) max-content max-content max-content; }
+}
+
+/* The rows share the columns of their list (subgrid), so the figures take what the longest one needs and stay aligned. */
+.compare {
+  display: grid;
+  grid-template-columns: var(--columns);
+  column-gap: 10px;
+  align-content: start;
 }
 
 .compare-row {
   display: grid;
-  grid-template-columns: var(--columns);
-  gap: 10px;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
   align-items: center;
   height: 25px;
   padding: 0 8px 0 12px;
@@ -72,6 +80,7 @@
 .compare-row .delta { font-size: .8rem; }
 .compare-row .up, .compare-row .negative-text { color: #c62828; }
 .compare-row .down { color: #2e7d32; }
+.compare-row .same { color: #757575; }
 .compare-row .track i { display: block; height: 10px; min-width: 2px; border-radius: 3px; }
 .compare-row .track i.negative { outline: 2px solid #c62828; }
 
@@ -90,11 +99,11 @@
 
 /* Phone: one column for each figure and the bar behind the row. */
 @media (max-width: 899.95px) {
-  .overview-page { --columns: minmax(0, 1fr) 76px 40px 78px; }
+  .overview-page { --columns: minmax(0, 1fr) max-content max-content max-content; }
+  .overview-page .compare { column-gap: 6px; }
 
   .compare-row {
     position: relative;
-    gap: 6px;
     height: 32px;
     margin-bottom: 3px;
     padding: 0 14px 0 12px;

@@ -58,7 +58,7 @@ function Figures({ summary, previous, previousKey }) {
   return <Box className="summary-chips" sx={row}>
     <Figure title="Spent" label={money(summary.spent)} background={CHIP_COLORS.spent} />
     {previous && <Figure title={same ? `Same as ${previousName}` : `Against ${previousName}`} color={same ? "#757575" : change > 0 ? "#c62828" : "#2e7d32"}
-      label={same ? "=" : `${change > 0 ? "▲" : "▼"} ${money(Math.abs(change))}${percent}`} />}
+      label={same ? "= (0%)" : `${change > 0 ? "▲" : "▼"} ${money(Math.abs(change))}${percent}`} />}
     <Figure title="Income" label={money(summary.income)} background={CHIP_COLORS.debit} />
     <Figure title="Net" label={`${net > 0 ? "+" : ""}${money(net)}`} color={signColor(net)} />
     {some(summary.debt_payments) && <Figure title="Debt payments" label={money(summary.debt_payments)} background={CHIP_COLORS.debtPaid} />}
