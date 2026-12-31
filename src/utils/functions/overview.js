@@ -133,6 +133,8 @@ export const EVOLUTION_COLORS = {
 }
 
 export const BUDGET_COLORS = { positive: "#2e7d32", negative: "#c62828" }
+/** The marks of the evolution charts: the current month and the month on screen. */
+export const MONTH_MARKS = { today: "#1976d2", shown: "#9c27b0" }
 
 /** Colour of a budget value: red when it was exceeded, green otherwise. */
 export function budgetColor(value) {
@@ -274,6 +276,25 @@ export function chartAxis(min, max, log = false) {
 }
 
 /** `2026-09-01` as `Sep 26`. */
+/**
+ * The months (indexes) that get a label on the X axis of a chart of `count` months: one every `every`, counted from the last
+ * one, plus the marked ones (`today` and `shown`, -1 where the chart does not have them), which push out the neighbours they
+ * would overlap.
+ */
+export function evolutionTicks(count, every, today, shown) {
+  const marks = shown >= 0 ? [shown] : []
+
+  // Today's label gives way to the one of the month on screen when they would overlap (its line stays).
+  if (today >= 0 && (shown < 0 || Math.abs(today - shown) >= every)) {
+    marks.push(today)
+  }
+
+  const regular = Array.from({ length: count }, (_, index) => index)
+    .filter(index => (count - 1 - index) % every === 0 && marks.every(mark => Math.abs(index - mark) >= every))
+
+  return [...regular, ...marks].sort((a, b) => a - b)
+}
+
 export function monthLabel(month) {
   const [year, number] = month.split("-")
 

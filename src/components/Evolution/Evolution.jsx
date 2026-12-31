@@ -1,6 +1,6 @@
 import { FromSelect } from "@/components/Evolution/FromSelect"
 import { Pill } from "@/components/OverviewMonth/Pill"
-import { BUDGET_COLORS, budgetColor, chartAxis, compactMoney, evolutionCharts, numberFormat, standardDate, logScale, unlogScale, monthLabel } from "@/utils/functions"
+import { BUDGET_COLORS, budgetColor, chartAxis, compactMoney, evolutionCharts, evolutionTicks, MONTH_MARKS, numberFormat, standardDate, logScale, unlogScale, monthLabel } from "@/utils/functions"
 import { Box, Typography, useMediaQuery } from "@mui/material"
 import { useMemo, useState } from "react"
 import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
@@ -44,7 +44,9 @@ function negativeGradient(id, key, color, points) {
 /**
  * One chart. The months after `now` (`YYYY-MM`, the real current month) are a projection and are drawn with a dotted
  * line, joined to the last real month. `selected` is the month (`YYYY-MM`) chosen by touching any of the charts: each one
- * marks it and its title and legend are of that month. With `log` the Y axis is a log scale (`logScale`), for the charts
+ * marks it and its title and legend are of that month. `shown`, the month on screen, is always marked (solid purple line, a
+ * band behind the bars) and so is `now` (dotted blue line), with their labels in bold; `selected` (null until a chart is touched) gets a grey mark:
+ * on the line charts also over the month on screen; not on the bars, where it would be one band over another. With `log` the Y axis is a log scale (`logScale`), for the charts
  * whose values are very far apart.
  */
 function EvolutionChart({ chart, now, shown, selected, onSelect, log, linearNote, phone }) {
@@ -79,7 +81,7 @@ function EvolutionChart({ chart, now, shown, selected, onSelect, log, linearNote
   })
 
   // The month the title and the legend are of: the chosen one or, where the chart does not reach it, the one on screen.
-  const row = data.find(item => item.at === selected) ?? [...data].reverse().find(item => item.at <= shown) ?? data[data.length - 1]
+  const row = data.find(item => item.at === (selected ?? shown)) ?? [...data].reverse().find(item => item.at <= shown) ?? data[data.length - 1]
 
   // The gradients along each line that has a negative month, one for the real part and one for the projection.
   const negativeKeys = chart.series.filter(({ key }) => chart.data.some(item => item[key] < 0)).map(({ key }) => key)
@@ -113,8 +115,17 @@ function EvolutionChart({ chart, now, shown, selected, onSelect, log, linearNote
   // A month every so many, counted from the last one; fewer where the chart is narrow.
   const narrow = useMediaQuery("(max-width: 1199.95px)")
   const every = Math.ceil(data.length / (phone || narrow ? 6 : 12))
-  const months = data.filter((item, index) => (data.length - 1 - index) % every === 0).map(item => item.month)
-  const xAxis = padding => <XAxis dataKey="month" tick={{ fontSize: 11 }} ticks={months} interval={0} padding={padding} />
+  const todayIndex = data.findIndex(item => item.at === now)
+  const shownIndex = data.findIndex(item => item.at === shown)
+  const months = evolutionTicks(data.length, every, todayIndex, shownIndex).map(index => data[index].month)
+  const tick = ({ x, y, payload }) => {
+    const color = payload.value === data[shownIndex]?.month ? MONTH_MARKS.shown : payload.value === data[todayIndex]?.month ? MONTH_MARKS.today : null
+
+    return <text x={x} y={y} dy="0.71em" textAnchor="middle" fontSize={11} fontWeight={color ? 700 : 400} fill={color ?? "#666"}>{payload.value}</text>
+  }
+  const xAxis = padding => <XAxis dataKey="month" tick={tick} ticks={months} interval={0} padding={padding} />
+  // The current month and the one on screen; on the same month only the second one.
+  const todayMark = todayIndex >= 0 && now !== shown && <ReferenceLine x={data[todayIndex].month} stroke={MONTH_MARKS.today} strokeWidth={1.5} strokeDasharray="2 3" />
   const yAxis = axis
     ? <YAxis width="auto" tick={{ fontSize: 11 }} interval={0} ticks={axis.ticks} domain={[axis.low, axis.high]} padding={{ top: 6, bottom: asBars ? 0 : 6 }} tickFormatter={position => compactMoney(log ? unlogScale(position) : position)} />
     : <YAxis width="auto" tick={{ fontSize: 11 }} domain={["auto", "auto"]} tickFormatter={compactMoney} />
@@ -126,7 +137,7 @@ function EvolutionChart({ chart, now, shown, selected, onSelect, log, linearNote
     }
   }
   const marked = data.find(item => item.at === selected)
-  const events = { data, margin: { top: 8, right: 8, left: 0, bottom: 0 }, onClick: choose, style: { cursor: "pointer" } }
+  const events = { data, margin: { top: 8, right: 14, left: 0, bottom: 0 }, onClick: choose, style: { cursor: "pointer" } }
   // Nothing is shown over the chart: the tooltip is only there so that a touch knows its month.
   const tooltip = <Tooltip content={() => null} cursor={false} />
 
@@ -136,8 +147,10 @@ function EvolutionChart({ chart, now, shown, selected, onSelect, log, linearNote
       {xAxis()}
       {yAxis}
       {tooltip}
-      {marked && <ReferenceArea x1={marked.month} x2={marked.month} fill="#000" fillOpacity={0.07} />}
+      {shownIndex >= 0 && <ReferenceArea x1={data[shownIndex].month} x2={data[shownIndex].month} fill={MONTH_MARKS.shown} fillOpacity={0.16} />}
+      {marked && marked.at !== shown && <ReferenceArea x1={marked.month} x2={marked.month} fill="#000" fillOpacity={0.07} />}
       <ReferenceLine y={0} stroke="#9e9e9e" />
+      {todayMark}
       {chart.series.map(({ key, color }) => <Bar key={key} dataKey={`${key}_drawn`} isAnimationActive={false}>
         {data.map(item => {
           const barColor = pointColor(key, item[`${key}_value`], color)
@@ -156,6 +169,8 @@ function EvolutionChart({ chart, now, shown, selected, onSelect, log, linearNote
       {tooltip}
       {negative && <ReferenceLine y={0} stroke="#9e9e9e" />}
       {marked && <ReferenceLine x={marked.month} stroke="#000" strokeOpacity={0.07} strokeWidth={12} />}
+      {todayMark}
+      {shownIndex >= 0 && <ReferenceLine x={data[shownIndex].month} stroke={MONTH_MARKS.shown} strokeWidth={1.5} />}
       {chart.series.map(({ key, label, color }) => <Line key={key} type="monotone" dataKey={key} name={label} stroke={stroke(key, color)} strokeWidth={2} dot={dot(key, color)} activeDot={false} connectNulls={false} isAnimationActive={false} />)}
       {chart.series.map(({ key, label, color }) => <Line key={`${key}_projected`} type="monotone" dataKey={`${key}_projected`} name={label} stroke={stroke(key, color, "_projected")} strokeWidth={2} strokeDasharray="4 4" dot={dot(key, color, "_projected")} activeDot={false} connectNulls={false} isAnimationActive={false} />)}
     </LineChart>
@@ -209,9 +224,9 @@ const EVOLUTION_GRID = {
  */
 export function Evolution({ history, shown, phone, all, log, onAll, onLog }) {
   const [from, setFrom] = useState(() => localStorage.getItem("overviewFrom"))
-  // The month chosen in the charts; it goes back to the one on screen when that one changes.
-  const [chosen, setChosen] = useState({ shown, at: shown })
-  const selected = chosen.shown === shown ? chosen.at : shown
+  // The month chosen in the charts; there is none until one is touched, nor after the one on screen changes.
+  const [chosen, setChosen] = useState({ shown, at: null })
+  const selected = chosen.shown === shown ? chosen.at : null
 
   const keys = history.months.map(item => item.month.slice(0, 7))
   const start = from && (from > shown ? shown : from)

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { LOG_FROM, budgetColor, chartAxis, compactMoney, evolutionCharts, logScale, monthLabel, overviewSources, unlogScale } from "./overview"
+import { LOG_FROM, budgetColor, chartAxis, compactMoney, evolutionCharts, logScale, monthLabel, overviewSources, unlogScale, evolutionTicks } from "./overview"
 
 const category = (id, name, count, sum) => ({ id, name, expenses_count: count, expenses_sum_amount: sum })
 const categories = [category(1, "Food", 5, 100), category(2, "Car", 2, 300), category(3, "Refunds", 1, -50), category(4, "Empty", 0, 0)]
@@ -143,5 +143,21 @@ describe("evolutionCharts", () => {
     expect(upTo.map(row => row.at)).toEqual(["2026-08", "2026-09", "2026-10", "2026-11", "2026-12"])
     expect(upTo.at(-1).spent).toBeNull()
     expect(evolutionCharts(months, "2026-09")[0].data.map(row => row.at)).toEqual(["2026-08", "2026-09"])
+  })
+})
+
+describe("evolutionTicks", () => {
+  it("labels one month every so many, from the last one", () => {
+    expect(evolutionTicks(12, 3, -1, -1)).toEqual([2, 5, 8, 11])
+  })
+
+  it("adds the marked months and drops the neighbours they would overlap", () => {
+    expect(evolutionTicks(12, 3, 6, 1)).toEqual([1, 6, 11])
+  })
+
+  it("keeps the label of the month on screen when today is too close or the same", () => {
+    expect(evolutionTicks(12, 3, 5, 4)).toEqual([4, 8, 11])
+    expect(evolutionTicks(12, 3, 4, 4)).toEqual([4, 8, 11])
+    expect(evolutionTicks(4, 1, 2, 1)).toEqual([0, 1, 2, 3])
   })
 })
