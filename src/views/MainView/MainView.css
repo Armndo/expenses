@@ -166,7 +166,11 @@ td.transfer-out {
   left: 50%;
   top: 50%;
   transform: translate(-50%, -50%);
+  /* The blur is at once; the text only when the load takes a while, so a quick one does not blink it. */
+  animation: loading-text 0s .5s both;
 }
+
+@keyframes loading-text { from { visibility: hidden; } to { visibility: visible; } }
 
 textarea {
   resize: none;
