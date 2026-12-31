@@ -1,11 +1,8 @@
-import { api_url } from "@/env"
 import { FromSelect } from "@/components/Evolution/FromSelect"
 import { Pill } from "@/components/OverviewMonth/Pill"
 import { BUDGET_COLORS, budgetColor, chartAxis, compactMoney, evolutionCharts, numberFormat, standardDate, logScale, unlogScale, monthLabel } from "@/utils/functions"
 import { Box, Typography } from "@mui/material"
-import axios from "axios"
-import { useEffect, useMemo, useState } from "react"
-import { useNavigate } from "react-router-dom"
+import { useMemo, useState } from "react"
 import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
 
 /** The titles of the charts, for the one that has nothing up to the month on screen. */
@@ -191,30 +188,14 @@ const EVOLUTION_GRID = {
 }
 
 /**
- * The month by month evolution of `GET /history`, with its controls. `shown` is the month on screen (`YYYY-MM`). `From`
+ * The month by month evolution, with its controls. `history` is `{ loading, error, months }` of `GET /history`; `shown` is the month on screen (`YYYY-MM`). `From`
  * (`localStorage["overviewFrom"]`) is where the charts start; a choice after the month on screen is kept but not used.
  */
-export function Evolution({ shown, phone, all, log, onAll, onLog }) {
-  const navigate = useNavigate()
-  const [history, setHistory] = useState({ loading: true, error: false, months: [] })
+export function Evolution({ history, shown, phone, all, log, onAll, onLog }) {
   const [from, setFrom] = useState(() => localStorage.getItem("overviewFrom"))
   // The month chosen in the charts; it goes back to the one on screen when that one changes.
   const [chosen, setChosen] = useState({ shown, at: shown })
   const selected = chosen.shown === shown ? chosen.at : shown
-
-  useEffect(() => {
-    axios.get(`${api_url}/history`, { headers: { Authorization: `Bearer ${localStorage.getItem("token")}` } })
-    .then(res => setHistory({ loading: false, error: false, months: res.data.months ?? [] }))
-    .catch(err => {
-      if (err?.response?.status === 401) {
-        localStorage.removeItem("token")
-        navigate("/login")
-        return
-      }
-
-      setHistory({ loading: false, error: true, months: [] })
-    })
-  }, [])
 
   const keys = history.months.map(item => item.month.slice(0, 7))
   const start = from && (from > shown ? shown : from)

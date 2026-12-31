@@ -8,7 +8,7 @@ import { compareRows, monthLabel, numberFormat, overviewMonth, standardDate } fr
 import { ArrowBack, ChevronLeft, ChevronRight } from "@mui/icons-material"
 import { Box, Button, Card, Chip, Tab, Tabs, Typography, useMediaQuery } from "@mui/material"
 import axios from "axios"
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useNavigate } from "react-router-dom"
 import "./OverviewView.css"
 
@@ -60,6 +60,12 @@ export function OverviewView() {
   const [pin, setPin] = useState(null)
   const [showIdle, setShowIdle] = useState(false)
 
+  // What has already been asked, kept while the screen is open (nothing is saved from here): a month and the history are
+  // asked once. A request that fails is forgotten, so it is asked again.
+  const months = useRef(new Map())
+  const [history, setHistory] = useState({ loading: true, error: false, months: [] })
+  const historyAsked = useRef(false)
+
   const key = date.slice(0, 7)
   const previousKey = addMonths(key, -1)
 
@@ -81,7 +87,15 @@ export function OverviewView() {
 
     // An answer that arrives after the month changed is dropped.
     let current = true
-    const get = month => axios.get(`${api_url}/data`, { headers: { Authorization: `Bearer ${localStorage.getItem("token")}` }, params: { date: `${month}-02` } })
+    const get = month => {
+      if (!months.current.has(month)) {
+        const request = axios.get(`${api_url}/data`, { headers: { Authorization: `Bearer ${localStorage.getItem("token")}` }, params: { date: `${month}-02` } })
+        months.current.set(month, request)
+        request.catch(() => months.current.delete(month))
+      }
+
+      return months.current.get(month)
+    }
 
     setState(prev => ({ ...prev, loading: true, error: false }))
 
@@ -91,6 +105,31 @@ export function OverviewView() {
 
     return () => { current = false }
   }, [key])
+
+  // The history does not depend on the month: it is asked when the evolution is first on screen.
+  const showEvolution = !phone || tab === "evolution"
+
+  useEffect(() => {
+    if (!showEvolution || historyAsked.current || localStorage.getItem("token") === null) {
+      return
+    }
+
+    historyAsked.current = true
+    setHistory({ loading: true, error: false, months: [] })
+    axios.get(`${api_url}/history`, { headers: { Authorization: `Bearer ${localStorage.getItem("token")}` } })
+    .then(res => setHistory({ loading: false, error: false, months: res.data.months ?? [] }))
+    .catch(error => {
+      historyAsked.current = false
+
+      if (error?.response?.status === 401) {
+        localStorage.removeItem("token")
+        navigate("/login")
+        return
+      }
+
+      setHistory({ loading: false, error: true, months: [] })
+    })
+  }, [showEvolution])
 
   function selectMonth(year, month) {
     const selected = `${year}-${String(month + 1).padStart(2, "0")}-02`
@@ -139,7 +178,6 @@ export function OverviewView() {
   const list = name => compareRows(now[name], last && last[name], byAmount)
   const columns = { byAmount, month: monthLabel(`${shownKey}-01`), previousMonth: compare ? monthLabel(`${before}-01`) : "" }
   const showMonth = !phone || tab === "month"
-  const showEvolution = !phone || tab === "evolution"
 
   function monthSection() {
     const categories = list("categories")
@@ -198,7 +236,7 @@ export function OverviewView() {
       {state.error && <Typography color="error" sx={{ mt: "1rem" }}>Could not load the month.</Typography>}
       {showMonth && data && !state.error && monthSection()}
       {showEvolution && <Box sx={{ borderTop: { md: "1px solid #eee" }, mt: "1rem", pt: { md: ".75rem" } }}>
-        <Evolution shown={key} phone={phone} all={evolutionAll} log={evolutionLog} onAll={value => remember("evolutionAll", value, setEvolutionAll)} onLog={value => remember("evolutionLog", value, setEvolutionLog)} />
+        <Evolution history={history} shown={key} phone={phone} all={evolutionAll} log={evolutionLog} onAll={value => remember("evolutionAll", value, setEvolutionAll)} onLog={value => remember("evolutionLog", value, setEvolutionLog)} />
       </Box>}
     </Card>
   </Box>

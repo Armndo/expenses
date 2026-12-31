@@ -24,7 +24,8 @@ export function FromSelect({ months, value, onChange }) {
         <span>{chosen ? <><Box component="span" sx={{ color: "#757575" }}>From </Box>{monthLabel(`${chosen}-01`)}</> : "All periods"}</span>
       </ButtonBase>
       {chosen && <ButtonBase aria-label="Clear From" onClick={() => onChange(null)} sx={{ borderRadius: "50%", p: "2px" }}><Close sx={{ fontSize: 14, color: "#757575" }} /></ButtonBase>}
-      <ArrowDropDown sx={{ color: "#757575", pointerEvents: "none" }} />
+      {/* Outside the button because the `✕` goes between them: it opens the list too. */}
+      <ArrowDropDown onClick={event => setAnchor(event.currentTarget.parentElement)} sx={{ color: "#757575", cursor: "pointer", alignSelf: "stretch", height: "auto" }} />
     </Box>
     <Menu anchorEl={anchor} open={Boolean(anchor)} onClose={() => setAnchor(null)} slotProps={{ paper: { sx: { maxHeight: 280, width: 152, overscrollBehavior: "contain" } } }}>
       {years.flatMap(year => [
