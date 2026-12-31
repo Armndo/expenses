@@ -6,36 +6,6 @@ import { isCard } from "./sourceKind"
  * month evolution (`GET /history`, the mirror of `domain/Evolution.kt`).
  */
 
-function valueOf(category, byAmount) {
-  return byAmount ? +category.expenses_sum_amount : +category.expenses_count
-}
-
-/**
- * The pie, largest first. Only positive values count: a category whose amounts add up to a negative (only refunds,
- * say) or to zero cannot be a part of a total. Each slice has its `share` of the total (0..1).
- */
-export function overviewSlices(categories, byAmount) {
-  const valued = categories
-    .map(category => ({ category, value: valueOf(category, byAmount) }))
-    .filter(({ value }) => value > 0)
-    .sort((a, b) => b.value - a.value)
-  const total = valued.reduce((sum, { value }) => sum + value, 0)
-
-  return valued.map(({ category, value }) => ({ ...category, value, share: total > 0 ? value / total : 0 }))
-}
-
-/**
- * The bars, largest first: every category with expenses, even when its amounts add up to a negative or to zero (those
- * end last). `value` is the real one and `abs` its absolute value, which is what the bar measures.
- */
-export function overviewBars(categories, byAmount) {
-  return categories
-    .map(category => ({ ...category, value: valueOf(category, byAmount) }))
-    .filter(item => item.value !== 0 || item.expenses_count > 0)
-    .sort((a, b) => b.value - a.value)
-    .map(item => ({ ...item, abs: Math.abs(item.value) }))
-}
-
 /** Colour of the chips under the title of the month; the lines of the evolution charts use the same ones. */
 export const CHIP_COLORS = {
   spent: "#c0c0c0",
@@ -109,7 +79,7 @@ export function overviewSources(sources, rates) {
     items.push({
       id: source.id,
       name: source.name,
-      alias: isCard(source) ? "💳" : "🏦",
+      alias: isCard(source) ? "💳" : "💵",
       color: SOURCE_COLORS[index % SOURCE_COLORS.length],
       disabled: Boolean(source.disabled),
       expenses_count: count,
@@ -121,7 +91,7 @@ export function overviewSources(sources, rates) {
   const share = value => total > 0 ? value / total : 0
   const top = [...items].sort((a, b) => b.expenses_sum_amount - a.expenses_sum_amount)[0] ?? null
 
-  const types = [["credit", "Credit", "💳"], ["debit", "Debit", "🏦"], ["recurring", "Recurring", "🔁"], ["debts", "Debts", "🤝"], ["instalments", "Instalments", "📆"], ["lent", "Loans", "💸"]].map(([key, name, alias]) => ({
+  const types = [["credit", "Credit", "💳"], ["debit", "Debit", "💵"], ["recurring", "Recurring", "🔁"], ["debts", "Debts", "🤝"], ["instalments", "Instalments", "📆"], ["lent", "Loans", "💸"]].map(([key, name, alias]) => ({
     id: key,
     name,
     alias,

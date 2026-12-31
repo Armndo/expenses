@@ -1,30 +1,8 @@
 import { describe, expect, it } from "vitest"
-import { LOG_FROM, budgetColor, chartAxis, compactMoney, evolutionCharts, logScale, monthLabel, overviewBars, overviewSlices, overviewSources, unlogScale } from "./overview"
+import { LOG_FROM, budgetColor, chartAxis, compactMoney, evolutionCharts, logScale, monthLabel, overviewSources, unlogScale } from "./overview"
 
 const category = (id, name, count, sum) => ({ id, name, expenses_count: count, expenses_sum_amount: sum })
 const categories = [category(1, "Food", 5, 100), category(2, "Car", 2, 300), category(3, "Refunds", 1, -50), category(4, "Empty", 0, 0)]
-
-describe("overviewSlices", () => {
-  it("only has positive values, largest first, with their share of the total", () => {
-    const slices = overviewSlices(categories, true)
-
-    expect(slices.map(slice => slice.id)).toEqual([2, 1])
-    expect(slices.map(slice => slice.share)).toEqual([0.75, 0.25])
-  })
-
-  it("counts expenses instead of amounts", () => {
-    expect(overviewSlices(categories, false).map(slice => slice.id)).toEqual([1, 2, 3])
-  })
-})
-
-describe("overviewBars", () => {
-  it("keeps the categories with expenses even when they add up to a negative, with the absolute value to draw", () => {
-    const bars = overviewBars(categories, true)
-
-    expect(bars.map(bar => bar.id)).toEqual([2, 1, 3])
-    expect(bars.at(-1)).toMatchObject({ value: -50, abs: 50 })
-  })
-})
 
 describe("overviewSources", () => {
   const sources = [

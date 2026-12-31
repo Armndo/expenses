@@ -151,31 +151,6 @@ td.transfer-out {
   width: calc(100% - 8px);
 }
 
-.overview-modal {
-  background: #ffffff59;
-  position: fixed;
-  height: 100vh;
-  height: 100dvh;
-  width: 100vw;
-  top: 0;
-  left: 0;
-  overscroll-behavior: contain;
-  cursor: not-allowed;
-  z-index: 2;
-  backdrop-filter: blur(2px);
-}
-
-.overview-modal > div {
-  user-select: none;
-  padding: 1rem;
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  cursor: default;
-  z-index: 1000;
-}
-
 .expenses-loading {
   position: fixed;
   width: 100%;

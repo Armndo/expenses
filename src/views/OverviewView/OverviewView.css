@@ -1,0 +1,96 @@
+.overview-page {
+  font-family: Roboto, Arial, sans-serif;
+  --pin: #9c27b0;
+  --pin-bg: #f3e5f5;
+  --columns: 200px minmax(0, 1fr) 92px 46px 96px;
+}
+
+.overview-page .categories {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0 36px;
+  align-items: start;
+}
+
+.overview-page .pie {
+  order: -1;
+  width: 260px;
+  margin: 8px auto 0;
+}
+
+.overview-page .sources {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0 36px;
+}
+
+@media (min-width: 1200px) {
+  .overview-page .categories { grid-template-columns: minmax(0, 1fr) 400px; }
+  .overview-page .pie { order: 0; width: auto; position: sticky; top: 12px; margin-top: 28px; }
+}
+
+@media (min-width: 1400px) {
+  .overview-page .sources { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+.compare-row {
+  display: grid;
+  grid-template-columns: var(--columns);
+  gap: 10px;
+  align-items: center;
+  height: 25px;
+  padding: 0 8px 0 12px;
+  white-space: nowrap;
+  font-size: .9rem;
+  border-radius: 4px;
+}
+
+.compare-row.pickable { cursor: pointer; user-select: none; }
+.compare-row.hovered { background: #0000000f; }
+.compare-row.pinned { background: var(--pin-bg); box-shadow: inset 3px 0 0 var(--pin); }
+.compare-row small { color: #757575; }
+.compare-row .name { overflow: hidden; text-overflow: ellipsis; }
+.compare-row .value, .compare-row .share, .compare-row .delta { text-align: right; font-variant-numeric: tabular-nums; }
+.compare-row .share { color: #757575; }
+.compare-row .delta { font-size: .8rem; }
+.compare-row .up, .compare-row .negative-text { color: #c62828; }
+.compare-row .down { color: #2e7d32; }
+.compare-row .track i { display: block; height: 10px; min-width: 2px; border-radius: 3px; }
+.compare-row .track i.negative { outline: 2px solid #c62828; }
+
+.compare-head {
+  height: 30px;
+  align-items: end;
+  padding-bottom: 4px;
+  font-size: .7rem;
+  color: #888;
+  text-transform: uppercase;
+}
+
+.compare-head .value, .compare-head .delta { font-size: .7rem; }
+.compare-title { margin-left: -12px; }
+.compare-title.big { font-size: 1.05rem; font-weight: 700; color: #212121; text-transform: none; }
+
+/* Phone: one column for each figure and the bar behind the row. */
+@media (max-width: 899.95px) {
+  .overview-page { --columns: minmax(0, 1fr) 76px 40px 78px; }
+
+  .compare-row {
+    position: relative;
+    gap: 6px;
+    height: 32px;
+    margin-bottom: 3px;
+    padding: 0 14px 0 12px;
+    font-size: .8rem;
+  }
+
+  .compare-row .track { position: absolute; top: 1px; bottom: 1px; left: 8px; right: 8px; }
+  .compare-row .track i { height: 100%; opacity: .32; border-radius: 4px; }
+  .compare-row > span:not(.track) { position: relative; }
+  .compare-row .delta { font-size: .75rem; }
+  .compare-row.zero { height: 29px; margin-bottom: 1px; }
+  .compare-row.zero > span { opacity: .75; }
+  .compare-head { height: 22px; margin-bottom: 0; }
+  /* The title is the heading above the list: the cell stays, empty, so that the columns do not move. */
+  .compare-title, .compare-title.big { visibility: hidden; font-size: .7rem; }
+}

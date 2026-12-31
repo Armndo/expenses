@@ -3,7 +3,7 @@ import axios from "axios"
 import { useEffect, useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { suggestedAmount, CHIP_COLORS, DEFAULT_SORT, EVERY_OPTIONS, billingOf, chargesIn, debtsAvailable, emptyFilters, paymentFor, withDebtPayments, SORT_OPTIONS, activeSources, defaultTransferFrom, incomeSources, numberFormat, rateFormat, sortSources, splitDebts, splitLent, standardDate, withLent, withRecurring } from "@/utils/functions"
-import { CollectModal, DebtModal, LentModal, OverviewModal, ExpensesModal, ExpensesTable, IncomesModal, ManageModal, MonthPicker, RatesModal, SearchModal, TransfersModal, ViewBar } from "@/components"
+import { CollectModal, DebtModal, LentModal, ExpensesModal, ExpensesTable, IncomesModal, ManageModal, MonthPicker, RatesModal, SearchModal, TransfersModal, ViewBar } from "@/components"
 import { TYPE_COLORS } from "@/components/ViewBar/TypeChips"
 import "./MainView.css"
 import { ChevronLeft, ChevronRight, Logout } from "@mui/icons-material"
@@ -67,11 +67,7 @@ export function MainView({ }) {
     loading: true,
     editing: null,
     modal: false,
-    overview: false,
     manageModal: false,
-    byAmount: localStorage.getItem("byAmount") === "true",
-    overviewPie: localStorage.getItem("overviewPie") === "true",
-    sourcesByType: localStorage.getItem("sourcesByType") === "true",
     expense: null,
     incomeModal: false,
     income: null,
@@ -378,13 +374,6 @@ export function MainView({ }) {
     }))
   }
 
-  function openOverview() {
-    setState(prev => ({
-      ...prev,
-      overview: true,
-    }))
-  }
-
   function changeMode() {
     localStorage.setItem("simple", !state.simple)
 
@@ -462,10 +451,6 @@ export function MainView({ }) {
         setState={setState}
         reload={() => load()}
       />
-      <OverviewModal
-        state={state}
-        setState={setState}
-      />
       <SearchModal
         state={state}
         setState={setState}
@@ -515,7 +500,7 @@ export function MainView({ }) {
           <Button size="small" variant="outlined" sx={typeButton("transfers")} startIcon={<TypeDot type="transfers" />} onClick={() => openTransferModal()}>Transfer</Button>
           {debtsAvailable(state.allDebts) && <Button size="small" variant="outlined" sx={typeButton("debts")} startIcon={<TypeDot type="debts" />} onClick={() => openDebtModal()}>Debt</Button>}
           {state.lent && <Button size="small" variant="outlined" sx={typeButton("lent")} startIcon={<TypeDot type="lent" />} onClick={() => openLentModal()}>Loan</Button>}
-          <Button size="small" color="primary" variant="contained" onClick={openOverview}>Overview</Button>
+          <Button size="small" color="primary" variant="contained" onClick={() => navigate("/overview")}>Overview</Button>
           <Button size="small" color="secondary" variant="outlined" onClick={() => setState(prev => ({ ...prev, manageModal: true }))} disabled={state.editing}>Manage</Button>
           <Button size="small" color="info" variant={!state.simple ? "outlined" : "contained"} onClick={changeMode} disabled={state.editing}>{state.simple ? "advanced" : "simple"}</Button>
         </CardActions>

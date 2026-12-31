@@ -1,5 +1,5 @@
 import { createBrowserRouter, RouterProvider } from "react-router-dom"
-import { LoginView, MainView, NotFoundView } from "@/views"
+import { LoginView, MainView, NotFoundView, OverviewView } from "@/views"
 import { createTheme, ThemeProvider } from "@mui/material"
 import { useEffect } from "react"
 import { env_name } from "@/env"
@@ -14,6 +14,10 @@ function App({ children }) {
     {
       path: "",
       element: <MainView />
+    },
+    {
+      path: "overview",
+      element: <OverviewView />
     },
     {
       path: "login",

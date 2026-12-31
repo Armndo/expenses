@@ -1,0 +1,202 @@
+import { api_url, env_name } from "@/env"
+import { MonthPicker } from "@/components"
+import { Evolution } from "@/components/Evolution/Evolution"
+import { CategoryPie } from "@/components/OverviewMonth/CategoryPie"
+import { CompareList } from "@/components/OverviewMonth/CompareList"
+import { Pill } from "@/components/OverviewMonth/Pill"
+import { compareRows, monthLabel, numberFormat, overviewMonth, standardDate } from "@/utils/functions"
+import { ArrowBack, ChevronLeft, ChevronRight } from "@mui/icons-material"
+import { Box, Button, Card, Chip, Tab, Tabs, Typography, useMediaQuery } from "@mui/material"
+import axios from "axios"
+import { useEffect, useState } from "react"
+import { useNavigate } from "react-router-dom"
+import "./OverviewView.css"
+
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+
+function money(value) {
+  return numberFormat(value, 2, "$")
+}
+
+/** `YYYY-MM` of the month `by` months away from `key`. */
+function addMonths(key, by) {
+  const [year, month] = key.split("-").map(Number)
+
+  return standardDate(new Date(year, month - 1 + by, 1)).slice(0, 7)
+}
+
+/** The figures of the month: income and what is left of it, spent, what was paid and collected back, and the change against the month before. */
+function Figures({ summary, previous, previousKey, inProgress }) {
+  const net = summary.income - summary.spent
+  const change = previous && summary.spent - previous.spent
+  const percent = previous && Math.abs(previous.spent) >= 0.005 ? ` (${numberFormat(Math.abs(change / previous.spent) * 100, 0)}%)` : ""
+  const [year, month] = previousKey.split("-").map(Number)
+  // The year is only said when it is not the one of the month on screen (January against December).
+  const previousName = month === 12 ? `${MONTHS[month - 1]} ${year}` : MONTHS[month - 1]
+
+  return <Box sx={{ ml: { md: "auto" }, textAlign: { md: "right" }, width: { xs: "100%", md: "auto" }, color: "#757575", fontSize: ".85rem" }}>
+    <div>Income <b style={{ color: "#2e7d32" }}>{money(summary.income)}</b> · Net <b style={{ color: net < 0 ? "#c62828" : "#2e7d32" }}>{net > 0 && "+"}{money(net)}</b></div>
+    <Box sx={{ color: "text.primary", fontSize: "1rem" }}>Spent <Box component="b" sx={{ fontSize: "1.75rem" }}>{money(summary.spent)}</Box></Box>
+    {Math.abs(summary.collected ?? 0) >= 0.005 && <div>Paid {money(summary.spent + summary.collected)} − collected back {money(summary.collected)}</div>}
+    {previous && <Box sx={{ color: change > 0 ? "#c62828" : "#2e7d32" }}>
+      {change > 0 ? "▲" : "▼"} {money(Math.abs(change))}{percent} vs {previousName}
+      {inProgress && <Chip size="small" variant="outlined" label="month in progress" sx={{ ml: ".4rem", height: 20 }} />}
+    </Box>}
+  </Box>
+}
+
+export function OverviewView() {
+  const navigate = useNavigate()
+  const phone = useMediaQuery("(max-width: 899.95px)")
+  // The month on screen is shared with the main view (`localStorage["date"]`).
+  const [date, setDate] = useState(() => localStorage.getItem("date") ?? standardDate())
+  const [state, setState] = useState({ loading: true, error: false, data: null, previous: null, month: null })
+  const [byAmount, setByAmount] = useState(() => localStorage.getItem("byAmount") !== "false")
+  const [byType, setByType] = useState(() => localStorage.getItem("sourcesByType") === "true")
+  const [tab, setTab] = useState(() => localStorage.getItem("overviewTab") === "evolution" ? "evolution" : "month")
+  const [evolutionAll, setEvolutionAll] = useState(() => localStorage.getItem("evolutionAll") === "true")
+  const [evolutionLog, setEvolutionLog] = useState(() => localStorage.getItem("evolutionLog") === "true")
+  const [hover, setHover] = useState(null)
+  const [pin, setPin] = useState(null)
+  const [showIdle, setShowIdle] = useState(false)
+
+  const key = date.slice(0, 7)
+  const previousKey = addMonths(key, -1)
+
+  function fail(error) {
+    if (error?.response?.status === 401) {
+      localStorage.removeItem("token")
+      navigate("/login")
+      return
+    }
+
+    setState(prev => ({ ...prev, loading: false, error: true }))
+  }
+
+  useEffect(() => {
+    if (localStorage.getItem("token") === null) {
+      navigate("/login")
+      return
+    }
+
+    // An answer that arrives after the month changed is dropped.
+    let current = true
+    const get = month => axios.get(`${api_url}/data`, { headers: { Authorization: `Bearer ${localStorage.getItem("token")}` }, params: { date: `${month}-02` } })
+
+    setState(prev => ({ ...prev, loading: true, error: false }))
+
+    Promise.all([get(key), get(previousKey)])
+    .then(([res, before]) => current && setState({ loading: false, error: false, data: res.data, previous: before.data, month: key }))
+    .catch(error => current && fail(error))
+
+    return () => { current = false }
+  }, [key])
+
+  function selectMonth(year, month) {
+    const selected = `${year}-${String(month + 1).padStart(2, "0")}-02`
+
+    localStorage.setItem("date", selected)
+    setDate(selected)
+  }
+
+  function step(by) {
+    const [year, month] = addMonths(key, by).split("-").map(Number)
+
+    selectMonth(year, month - 1)
+  }
+
+  function remember(name, value, set) {
+    localStorage.setItem(name, value)
+    set(value)
+  }
+
+  // A click pins a category, moves the pin or takes it away; the second one of a double click does not count.
+  function pick(row, event) {
+    if (event.detail > 1) {
+      return
+    }
+
+    setPin(pin === row ? null : row)
+    setHover(pin === row ? null : row)
+  }
+
+  const { data } = state
+  const [year, month] = key.split("-").map(Number)
+  const range = data?.range && { min: data.range.first.slice(0, 7), max: data.range.last.slice(0, 7) }
+  // What is on screen is of `state.month`, which is behind `key` while the new month loads.
+  const shownKey = state.month ?? key
+  const before = addMonths(shownKey, -1)
+  const compare = Boolean(data?.range) && before >= data.range.first.slice(0, 7)
+  const now = data && overviewMonth(data)
+  const last = compare ? overviewMonth(state.previous) : null
+  const list = name => compareRows(now[name], last && last[name], byAmount)
+  const columns = { byAmount, month: monthLabel(`${shownKey}-01`), previousMonth: compare ? monthLabel(`${before}-01`) : "" }
+  const showMonth = !phone || tab === "month"
+  const showEvolution = !phone || tab === "evolution"
+
+  function monthSection() {
+    const categories = list("categories")
+    const rows = showIdle ? [...categories.rows, ...categories.idle] : categories.rows
+    const sources = list("sources")
+    const types = list("types")
+
+    return <>
+      <Box sx={{ display: "flex", justifyContent: { xs: "center", md: "flex-start" }, mt: "12px" }}>
+        <Pill options={["By Amount", "By Expenses"]} value={byAmount} onChange={value => remember("byAmount", value, setByAmount)} />
+      </Box>
+      <div className="categories">
+        <div>
+          <Typography variant="h6" sx={{ display: { md: "none" }, mt: ".5rem" }}>Categories</Typography>
+          <CompareList title="Categories" big rows={rows} hover={hover} pin={pin} onHover={setHover} onPick={pick} {...columns} />
+          {categories.idle.length > 0 && <Button size="small" color="inherit" onClick={() => setShowIdle(!showIdle)} sx={{ textTransform: "none", color: "#666" }}>
+            {showIdle ? "▾ Hide" : "▸"} {categories.idle.length} without expenses
+          </Button>}
+        </div>
+        <div className="pie">
+          <CategoryPie rows={categories.rows} byAmount={byAmount} hover={hover} pin={pin} onHover={setHover} onPick={pick} single={phone} />
+        </div>
+      </div>
+      <Typography variant="h6" sx={{ mt: "1rem" }}>Sources</Typography>
+      {now.missing.length > 0 && <Typography variant="caption" color="error">
+        Left out, with no exchange rate: {now.missing.map(source => `${source.name} (${source.currency})`).join(", ")}.
+      </Typography>}
+      {phone && <Box sx={{ display: "flex", justifyContent: "center" }}>
+        <Pill options={["By Source", "By Type"]} value={!byType} onChange={value => remember("sourcesByType", !value, setByType)} />
+      </Box>}
+      <div className="sources">
+        {(!phone || !byType) && <CompareList title="By Source" rows={sources.rows} {...columns} />}
+        {(!phone || byType) && <CompareList title="By Type" rows={types.rows} {...columns} />}
+      </div>
+    </>
+  }
+
+  return <Box className="overview-page" sx={{ p: { xs: ".5rem", sm: "1rem" } }}>
+    <Card elevation={5} sx={{ borderRadius: "1rem", p: { xs: "1rem", sm: "1.5rem" }, maxWidth: 1400, mx: "auto" }}>
+      <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: { xs: ".5rem", sm: "1rem" }, borderBottom: "1px solid #eee", pb: ".75rem" }}>
+        <Button size="small" color="success" variant="outlined" startIcon={<ArrowBack />} onClick={() => navigate("/")}>Back</Button>
+        <Box sx={{ display: "flex", alignItems: "center", gap: ".25rem" }}>
+          <Button size="small" color="secondary" variant="contained" aria-label="Previous month" sx={{ minWidth: 0, px: 1, height: 30 }} onClick={() => step(-1)} disabled={Boolean(range) && key <= range.min}><ChevronLeft fontSize="small" /></Button>
+          <MonthPicker year={year} month={month - 1} min={range?.min} max={range?.max} onSelect={selectMonth} />
+          <Button size="small" color="secondary" variant="contained" aria-label="Next month" sx={{ minWidth: 0, px: 1, height: 30 }} onClick={() => step(1)} disabled={Boolean(range) && key >= range.max}><ChevronRight fontSize="small" /></Button>
+        </Box>
+        {env_name && <Chip size="small" label={env_name} sx={{ background: "#c62828", color: "#fff", fontWeight: 500 }} />}
+        {data?.summary && <Figures summary={data.summary} previous={compare ? state.previous.summary : null} previousKey={before} inProgress={shownKey === standardDate().slice(0, 7)} />}
+      </Box>
+      {phone && <Tabs value={tab} onChange={(event, value) => remember("overviewTab", value, setTab)} variant="fullWidth">
+        <Tab label="Month" value="month" />
+        <Tab label="Evolution" value="evolution" />
+      </Tabs>}
+      {state.loading && <Typography sx={{ mt: "1rem" }}>Loading...</Typography>}
+      {state.error && <Typography color="error" sx={{ mt: "1rem" }}>Could not load the month.</Typography>}
+      {showMonth && data && !state.error && monthSection()}
+      {showEvolution && <Box sx={{ borderTop: { md: "1px solid #eee" }, mt: "1rem", pt: { md: ".75rem" } }}>
+        <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: { xs: "center", md: "flex-start" }, gap: ".5rem", mb: "1rem" }}>
+          <Typography variant="h6" sx={{ width: { xs: "100%", md: "auto" }, mr: { md: ".75rem" } }}>Evolution</Typography>
+          <Pill options={["Up to month", "All"]} value={!evolutionAll} onChange={value => remember("evolutionAll", !value, setEvolutionAll)} />
+          <Pill options={["Linear", "Log"]} value={!evolutionLog} onChange={value => remember("evolutionLog", !value, setEvolutionLog)} />
+        </Box>
+        <Evolution month={evolutionAll ? null : key} shown={key} log={evolutionLog} />
+      </Box>}
+    </Card>
+  </Box>
+}

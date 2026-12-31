@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest"
 import { hiddenTypes, paymentFor } from "./debts"
 import { lastMonthOwed } from "./lastMonthPaid"
 import { collectionLines, collectedInFull, canLend, convertLoanPayload, collectionPreview, collectedBefore, suggestedAmount, whose, canShare, freeNames, collectPerson, collectRecord, collectionPayload, equalShare, lentError, lentPayload, lentTotals, ownShare, pendingByPerson, sharesError, sharesPayload, sharesSummary, splitLent, withLent } from "./lent"
-import { evolutionCharts, overviewBars, overviewSources } from "./overview"
+import { evolutionCharts, overviewSources } from "./overview"
+import { compareRows } from "./overviewMonth"
 import { expensePayload } from "./recurring"
 
 const record = (patch = {}) => ({ id: 1, person_id: 7, person: "Ana", amount: 900, pending: 900, total_pending: 900, paid: 0, total_paid: 0, parts: null, next_part: null, ...patch })
@@ -115,7 +116,7 @@ describe("what else the money of the loans reaches", () => {
   })
 
   it("keeps a category that only has collections, which is negative", () => {
-    expect(overviewBars([{ id: 1, expenses_count: 0, expenses_sum_amount: -50 }], true)).toHaveLength(1)
+    expect(compareRows([{ key: 1, amount: -50, count: 0, loans: 0 }], null, true).rows).toHaveLength(1)
   })
 
   it("charts what is owed both ways only when there is something", () => {
