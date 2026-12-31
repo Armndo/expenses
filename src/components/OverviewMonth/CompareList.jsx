@@ -39,7 +39,7 @@ export function CompareList({ title, big, rows, byAmount, month, previousMonth, 
       onMouseEnter={onHover && (() => onHover(row.key))}
       onClick={onPick && (event => onPick(row.key, event))}
     >
-      <span className="name">{row.alias} {row.name} {byAmount && <small>· {countText(row)}</small>}</span>
+      <span className="name"><span>{row.alias} {row.name} {byAmount && <small>· {countText(row)}</small>}</span></span>
       <span className="track">{row.value !== 0 && <i className={row.value < 0 ? "negative" : undefined} style={{ width: `${row.bar * 100}%`, background: row.color }} />}</span>
       {/* By number of records the column says which of them are loans. */}
       <span className={row.value < 0 ? "value negative-text" : "value"}>{byAmount ? text(row.value, byAmount) : countText(row)}</span>
