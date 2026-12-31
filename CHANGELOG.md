@@ -1,3 +1,28 @@
+## 0.16.0 (2026-12-30)
+
+### Feat
+
+- **overview**: nothing changes until every request arrives
+- **overview**: both source lists on a phone and a projected chip
+- **overview**: bar behind each row on every width
+- **overview**: chips in the header and the same top as the main view
+- **overview**: redraw the evolution as agreed for the new screen
+- **overview**: give the overview its own screen with the month compared
+- **forms**: say what a collection leaves owed, and tidy the record forms
+- **forms**: show balances and what is owed before saving
+- **forms**: show the income balance early and title the payments
+- **forms**: show transfer balances early and shrink Skip budget
+- **forms**: standardize the record forms
+- **table**: colour transfers by direction and mark collected loans
+
+### Fix
+
+- **loading**: show Loading... only when the load takes over half a second
+- **overview**: half of the width for the list and the pie, and even columns
+- **overview**: fit big amounts and grey out an unchanged figure
+- **overview**: ask each month once and open From with its arrow
+- **overview**: finish the month view after testing it
+
 ## 0.15.0 (2026-12-28)
 
 ### Feat
