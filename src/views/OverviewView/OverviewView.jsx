@@ -198,12 +198,7 @@ export function OverviewView() {
       {state.error && <Typography color="error" sx={{ mt: "1rem" }}>Could not load the month.</Typography>}
       {showMonth && data && !state.error && monthSection()}
       {showEvolution && <Box sx={{ borderTop: { md: "1px solid #eee" }, mt: "1rem", pt: { md: ".75rem" } }}>
-        <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: { xs: "center", md: "flex-start" }, gap: ".5rem", mb: "1rem" }}>
-          <Typography variant="h6" sx={{ width: { xs: "100%", md: "auto" }, mr: { md: ".75rem" } }}>Evolution</Typography>
-          <Pill options={["Up to month", "All"]} value={!evolutionAll} onChange={value => remember("evolutionAll", !value, setEvolutionAll)} />
-          <Pill options={["Linear", "Log"]} value={!evolutionLog} onChange={value => remember("evolutionLog", !value, setEvolutionLog)} />
-        </Box>
-        <Evolution month={evolutionAll ? null : key} shown={key} log={evolutionLog} />
+        <Evolution shown={key} phone={phone} all={evolutionAll} log={evolutionLog} onAll={value => remember("evolutionAll", value, setEvolutionAll)} onLog={value => remember("evolutionLog", value, setEvolutionLog)} />
       </Box>}
     </Card>
   </Box>

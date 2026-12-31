@@ -125,6 +125,7 @@ export const EVOLUTION_COLORS = {
   balance: "#1e88e5",
   debit: "#43a047",
   spent: "#757575",
+  income: "#a5d6a7",
   instalments: "#6a62e8",
   budget: "#2e7d32",
   pending_debts: "#ef8e00",
@@ -193,16 +194,20 @@ export function compactMoney(value) {
 export const LOG_FROM = 1000
 
 /**
- * The log scale of the evolution charts, made of two pieces: linear from `LOG_FROM` down to minus infinity (zeros and
- * negative values, a refund or a budget exceeded, keep their size) and logarithmic above it, continuing the line without a
- * jump or a change of slope at `LOG_FROM`. The charts draw this number on a linear axis; `unlogScale` is its inverse.
+ * The log scale of the evolution charts: linear from `-LOG_FROM` to `LOG_FROM` and logarithmic beyond, continuing the line
+ * without a jump or a change of slope, the same below zero (a refund or a budget exceeded goes under it). The charts draw
+ * this number on a linear axis; `unlogScale` is its inverse.
  */
 export function logScale(value) {
-  return value <= LOG_FROM ? value : LOG_FROM * (1 + Math.log(value / LOG_FROM))
+  const size = Math.abs(value)
+
+  return size <= LOG_FROM ? value : Math.sign(value) * LOG_FROM * (1 + Math.log(size / LOG_FROM))
 }
 
 export function unlogScale(position) {
-  return position <= LOG_FROM ? position : LOG_FROM * Math.exp(position / LOG_FROM - 1)
+  const size = Math.abs(position)
+
+  return size <= LOG_FROM ? position : Math.sign(position) * LOG_FROM * Math.exp(size / LOG_FROM - 1)
 }
 
 /** Round marks for a linear axis from `min` to `max` (about `count` of them, steps of 1, 2, 2.5, 5 or 10 times a power of ten). */
@@ -223,22 +228,26 @@ function linearTicks(min, max, count = 5) {
 
 /**
  * The marks of a log axis that cover `min` to `max`: round marks (and zero) up to `LOG_FROM`, then the powers of ten (10k,
- * 100k...) up to the one that reaches `max`.
+ * 100k...) up to the one that reaches the value, on each side of zero.
  */
 function logTicks(min, max) {
   const marks = new Set([0])
+  const side = (size, sign) => {
+    if (size >= LOG_FROM) {
+      marks.add(sign * LOG_FROM)
+    }
 
-  if (min < LOG_FROM) {
-    linearTicks(min, Math.min(max, LOG_FROM), 3).marks.forEach(mark => marks.add(mark))
+    for (let power = 4; size > 0 && 10 ** (power - 1) < size; power++) {
+      marks.add(sign * 10 ** power)
+    }
   }
 
-  if (max >= LOG_FROM) {
-    marks.add(LOG_FROM)
+  if (min < LOG_FROM && max > -LOG_FROM) {
+    linearTicks(Math.max(min, -LOG_FROM), Math.min(max, LOG_FROM), 3).marks.forEach(mark => marks.add(mark))
   }
 
-  for (let power = 4; max > 0 && 10 ** (power - 1) < max; power++) {
-    marks.add(10 ** power)
-  }
+  side(max, 1)
+  side(-min, -1)
 
   return [...marks].sort((a, b) => a - b)
 }
@@ -274,7 +283,7 @@ export function monthLabel(month) {
 /**
  * The charts of the evolution from the months of `GET /history`, as `[{ key, title, series, data }]` where `series` is
  * `[{ key, label, color }]` and `data` has one `{ month, at, <series key>: value | null }` per month (`at` is `YYYY-MM`):
- * 1. Spent, every month (it exists before the balance start).
+ * 1. Spent and Income, every month (spent exists before the balance start); each month also has `collected` and `debt_payments`.
  * 2. Balance and Debit, from the first month with a balance.
  * 3. Instalments and Budget, from the first month with either (the budget appears when it starts).
  * 4. Debts and Loans (what is owed to people and to the user), from the first month with something; left out while both are always 0.
@@ -288,6 +297,10 @@ export function evolutionCharts(months, upTo = null) {
     month: monthLabel(item.month),
     at: item.month.slice(0, 7),
     spent: number(item.spent),
+    income: number(item.income),
+    // Only said in the legend of the first chart: what was collected back and what paid debts.
+    collected: number(item.collected) ?? 0,
+    debt_payments: number(item.debt_payments) ?? 0,
     balance: number(item.total_money),
     debit: number(item.cash),
     instalments: number(item.pending_instalments),
@@ -298,13 +311,13 @@ export function evolutionCharts(months, upTo = null) {
   }))
 
   const definitions = [
-    { key: "spent", title: "Spent", series: [["spent", "Spent"]] },
+    { key: "spent", title: "Spent and Income", series: [["spent", "Spent"], ["income", "Income"]], extra: ["collected", "debt_payments"] },
     { key: "balance", title: "Balance and Debit", series: [["balance", "Balance"], ["debit", "Debit"]] },
     { key: "monthly", title: "Instalments and Budget", series: [["instalments", "Instalments"], ["budget", "Budget"]] },
     { key: "owed", title: "Debts and Loans", series: [["pending_debts", "Debt"], ["pending_lent", "Loans"]], nonZero: true },
   ]
 
-  return definitions.flatMap(({ key, title, series, nonZero }) => {
+  return definitions.flatMap(({ key, title, series, nonZero, extra = [] }) => {
     const has = (row, name) => row[name] !== null && (!nonZero || row[name] !== 0)
     const present = series.filter(([name]) => rows.some(row => has(row, name)))
 
@@ -313,7 +326,7 @@ export function evolutionCharts(months, upTo = null) {
     }
 
     const first = rows.findIndex(row => present.some(([name]) => has(row, name)))
-    const data = rows.slice(first).map(row => ({ month: row.month, at: row.at, ...Object.fromEntries(present.map(([name]) => [name, row[name]])) }))
+    const data = rows.slice(first).map(row => ({ month: row.month, at: row.at, ...Object.fromEntries([...present.map(([name]) => name), ...extra].map(name => [name, row[name]])) }))
 
     return [{ key, title, series: present.map(([name, label]) => ({ key: name, label, color: EVOLUTION_COLORS[name] })), data }]
   })

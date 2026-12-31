@@ -1,13 +1,17 @@
 import { api_url } from "@/env"
+import { FromSelect } from "@/components/Evolution/FromSelect"
+import { Pill } from "@/components/OverviewMonth/Pill"
 import { BUDGET_COLORS, budgetColor, chartAxis, compactMoney, evolutionCharts, numberFormat, standardDate, logScale, unlogScale, monthLabel } from "@/utils/functions"
 import { Box, Typography } from "@mui/material"
 import axios from "axios"
 import { useEffect, useMemo, useState } from "react"
 import { useNavigate } from "react-router-dom"
-import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
+import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
 
-/** One line chart of the evolution; a `null` leaves a gap and the zero line shows when something is negative. */
-/** The colour of a month of a line: the budget by its sign; a negative month (a refund) in the colour of the case (green); the line's own otherwise. */
+/** The titles of the charts, for the one that has nothing up to the month on screen. */
+const TITLES = { spent: "Spent and Income", balance: "Balance and Debit", monthly: "Instalments and Budget", owed: "Debts and Loans" }
+
+/** The colour of a month of a series: the budget by its sign; a negative month (a refund) in the colour of the case (green); the series' own otherwise. */
 function pointColor(key, value, color) {
   if (key === "budget") {
     return budgetColor(value)
@@ -16,33 +20,13 @@ function pointColor(key, value, color) {
   return value < 0 ? BUDGET_COLORS.positive : color
 }
 
-/** The tooltip of a month: every line with its real value, and a note when the month is a projection or a refund. */
-function EvolutionTooltip({ active, payload, label, series, projected }) {
-  if (!active || !payload?.length) {
-    return null
-  }
-
-  const row = payload[0].payload
-
-  return <div style={{ background: "#fff", border: "1px solid #ccc", padding: ".5rem .75rem", fontSize: ".85rem" }}>
-    <div style={{ fontWeight: 500 }}>{label}{row.at > projected && " · projected"}</div>
-    {series.map(({ key, label: name, color }) => {
-      const value = row[`${key}_value`]
-
-      return value == null ? null : <div key={key} style={{ color: pointColor(key, value, color) }}>{name} : {numberFormat(value, 2, "$")}{key === "spent" && value < 0 && " · refund"}</div>
-    })}
-  </div>
-}
-
-/** The colour of the line where a negative value is (on a log axis, drawn as its absolute value): red for the budget, green for the rest. */
+/** The colour of the line where a negative value is: red for the budget, green for the rest. */
 function negativeColor(key) {
   return key === "budget" ? BUDGET_COLORS.negative : BUDGET_COLORS.positive
 }
 
 /**
- * A gradient along the line that paints green (red, for the budget) the segments that touch a negative month: on a log
- * axis a negative value is drawn as its absolute value, and the colour is what says it is negative; on a linear axis it
- * is drawn where it is, and the colour marks it. `points` are
+ * A gradient along the line that paints green (red, for the budget) the segments that touch a negative month. `points` are
  * `[index, negative]` of the months the line has a value in, in order; the line is as wide as its first and last one.
  */
 function negativeGradient(id, key, color, points) {
@@ -62,26 +46,25 @@ function negativeGradient(id, key, color, points) {
 
 /**
  * One chart. The months after `now` (`YYYY-MM`, the real current month) are a projection and are drawn with a dotted
- * line, joined to the last real month; the legend shows the value of the month on the screen (`shown`). With `log` the
- * Y axis is a log scale (linear up to `LOG_FROM`, logarithmic above), for the charts whose values are very far apart;
- * a negative value is drawn as its absolute value, in another colour. `hovered` is the month (`YYYY-MM`) under the cursor in
- * any of the three charts: every chart marks it with a vertical line and its legend shows the values of that month.
+ * line, joined to the last real month. `selected` is the month (`YYYY-MM`) chosen by touching any of the charts: each one
+ * marks it and its title and legend are of that month. With `log` the Y axis is a log scale (`logScale`), for the charts
+ * whose values are very far apart.
  */
-function EvolutionChart({ chart, now, shown, log, hovered, onHover }) {
+function EvolutionChart({ chart, now, shown, selected, onSelect, log, linearNote, phone }) {
   const values = chart.data.flatMap(row => chart.series.map(({ key }) => row[key])).filter(value => value !== null)
-  // On a log axis a negative value has no place: it is drawn as its absolute value (green, or red for the budget).
-  const drawn = log ? values.map(Math.abs) : values
-  const negative = !log && values.some(value => value < 0)
-  const yAxis = chartAxis(Math.min(...drawn), Math.max(...drawn), log)
-  // On a log axis the lines are drawn at the position of their value (`logScale`) and the real value travels in `<key>_value`.
-  const place = log && yAxis ? value => logScale(Math.abs(value)) : value => value
+  const negative = values.some(value => value < 0)
+  const asBars = chart.key === "spent"
+  // Bars start at zero; a line goes from its lowest value to its highest one.
+  const axis = asBars ? chartAxis(Math.min(0, ...values), Math.max(0, ...values), log) : chartAxis(Math.min(...values), Math.max(...values), log)
+  const place = log && axis ? logScale : value => value
 
-  // Each line is split in two: the real months (`key`) and the projected ones (`key_projected`, from the current month on).
+  // Each series is split in two: the real months (`key`) and the projected ones (`key_projected`, from the current month on).
   const data = chart.data.map(row => {
     const copy = { ...row }
 
     chart.series.forEach(({ key }) => {
-      const value = row[key]
+      // No income is projected.
+      const value = key === "income" && row.at > now ? null : row[key]
       copy[`${key}_value`] = value
       copy[key] = value === null ? null : place(value)
       copy[`${key}_drawn`] = copy[key]
@@ -98,12 +81,14 @@ function EvolutionChart({ chart, now, shown, log, hovered, onHover }) {
     return copy
   })
 
-  // The gradients along each line that has a negative month, one for the real part and one for the projection: they paint
-  // red (the budget) or green (the rest) the segments that touch it, in the same way on a linear and on a log axis.
-  const negativeKeys = chart.series.filter(({ key }) => chart.data.some(row => row[key] < 0)).map(({ key }) => key)
+  // The month the title and the legend are of: the chosen one or, where the chart does not reach it, the one on screen.
+  const row = data.find(item => item.at === selected) ?? [...data].reverse().find(item => item.at <= shown) ?? data[data.length - 1]
+
+  // The gradients along each line that has a negative month, one for the real part and one for the projection.
+  const negativeKeys = chart.series.filter(({ key }) => chart.data.some(item => item[key] < 0)).map(({ key }) => key)
   const alongId = (key, suffix) => `negative-${chart.key}-${key}${suffix}`
   const gradients = negativeKeys.flatMap(key => ["", "_projected"].map(suffix => {
-    const points = data.flatMap((row, index) => row[`${key}${suffix}`] == null ? [] : [[index, row[`${key}_value`] < 0]])
+    const points = data.flatMap((item, index) => item[`${key}${suffix}`] == null ? [] : [[index, item[`${key}_value`] < 0]])
 
     return points.length > 1 ? negativeGradient(alongId(key, suffix), key, key === "budget" ? BUDGET_COLORS.positive : chart.series.find(item => item.key === key).color, points) : null
   }))
@@ -128,86 +113,69 @@ function EvolutionChart({ chart, now, shown, log, hovered, onHover }) {
     }
   }
 
-  // The point under the cursor: the library paints it with the colour of the line, which is not the one of the case.
-  function activeDot(key, color, suffix = "") {
-    return ({ cx, cy, payload }) => {
-      if (payload[`${key}${suffix}`] == null || cx == null || cy == null || (suffix && payload.at <= now)) {
-        return null
-      }
+  // A month every so many, counted from the last one.
+  const every = Math.ceil(data.length / (phone ? 6 : 12))
+  const months = data.filter((item, index) => (data.length - 1 - index) % every === 0).map(item => item.month)
+  const xAxis = padding => <XAxis dataKey="month" tick={{ fontSize: 11 }} ticks={months} interval={0} padding={padding} />
+  const yAxis = axis
+    ? <YAxis width="auto" tick={{ fontSize: 11 }} interval={0} ticks={axis.ticks} domain={[axis.low, axis.high]} padding={{ top: 6, bottom: asBars ? 0 : 6 }} tickFormatter={position => compactMoney(log ? unlogScale(position) : position)} />
+    : <YAxis width="auto" tick={{ fontSize: 11 }} domain={["auto", "auto"]} tickFormatter={compactMoney} />
+  const choose = state => {
+    const item = data[Number(state?.activeIndex)]
 
-      return <circle key={`${key}${suffix}-active-${payload.month}`} cx={cx} cy={cy} r={5} fill={pointColor(key, payload[`${key}_value`], color)} stroke="#fff" strokeWidth={2} />
+    if (state?.activeIndex != null && item) {
+      onSelect(item.at)
     }
   }
-
-  // Spent is a flow (what was spent that month), so it is drawn as bars: a month is a bar, filled when it is real and with a
-  // dotted outline when it is a projection; a negative one (a refund) is green. The axis has the zero in it. On a log axis the
-  // bar is as tall as the position of its value (`logScale`, linear up to `LOG_FROM`) and a negative one goes up too.
-  const asBars = chart.key === "spent"
-  const barAxis = chartAxis(Math.min(0, ...drawn), Math.max(0, ...drawn), log)
-
-  const lineAxis = yAxis
-    ? <YAxis width="auto" tick={{ fontSize: 12 }} interval={0} ticks={yAxis.ticks} domain={[yAxis.low, yAxis.high]} padding={{ top: 6, bottom: 6 }} tickFormatter={position => compactMoney(log ? unlogScale(position) : position)} />
-    : <YAxis width="auto" tick={{ fontSize: 12 }} domain={["auto", "auto"]} tickFormatter={compactMoney} />
-  const barsAxis = barAxis
-    ? <YAxis width="auto" tick={{ fontSize: 12 }} interval={0} ticks={barAxis.ticks} domain={[barAxis.low, barAxis.high]} padding={{ top: 6, bottom: 0 }} tickFormatter={position => compactMoney(log ? unlogScale(position) : position)} />
-    : <YAxis width="auto" tick={{ fontSize: 12 }} domain={["auto", "auto"]} tickFormatter={compactMoney} />
-
-  // The month under the cursor, shared by the three charts: it is marked in each one and its legend shows that month.
-  const hoveredRow = hovered ? data.find(row => row.at === hovered) : undefined
-  const follow = state => {
-    const row = data[Number(state?.activeIndex)]
-
-    onHover(row ? row.at : null)
-  }
-  const mark = hoveredRow && <ReferenceLine x={hoveredRow.month} stroke="#9e9e9e" />
+  const marked = data.find(item => item.at === selected)
+  const events = { data, margin: { top: 8, right: 8, left: 0, bottom: 0 }, onClick: choose, style: { cursor: "pointer" } }
+  // Nothing is shown over the chart: the tooltip is only there so that a touch knows its month.
+  const tooltip = <Tooltip content={() => null} cursor={false} />
 
   const plot = asBars
-    ? <BarChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} onMouseMove={follow} onMouseLeave={() => onHover(null)}>
+    ? <BarChart {...events} barGap={0} barCategoryGap="10%">
       <CartesianGrid strokeDasharray="3 3" vertical={false} />
-      <XAxis dataKey="month" tick={{ fontSize: 12 }} interval="preserveStartEnd" minTickGap={16} />
-      {barsAxis}
-      <Tooltip content={<EvolutionTooltip series={chart.series} projected={now} />} cursor={{ fill: "rgba(0, 0, 0, .06)" }} />
+      {xAxis()}
+      {yAxis}
+      {tooltip}
+      {marked && <ReferenceArea x1={marked.month} x2={marked.month} fill="#000" fillOpacity={0.07} />}
       <ReferenceLine y={0} stroke="#9e9e9e" />
-      {mark}
-      <Bar dataKey="spent_drawn" isAnimationActive={false} maxBarSize={24}>
-        {data.map(row => {
-          const barColor = pointColor("spent", row.spent_value, chart.series[0].color)
+      {chart.series.map(({ key, color }) => <Bar key={key} dataKey={`${key}_drawn`} isAnimationActive={false}>
+        {data.map(item => {
+          const barColor = pointColor(key, item[`${key}_value`], color)
 
-          return row.at > now
-            ? <Cell key={row.at} fill={barColor} fillOpacity={0.25} stroke={barColor} strokeDasharray="3 3" />
-            : <Cell key={row.at} fill={barColor} />
+          return item.at > now
+            ? <Cell key={item.at} fill={barColor} fillOpacity={0.25} stroke={barColor} strokeDasharray="3 3" />
+            : <Cell key={item.at} fill={barColor} />
         })}
-      </Bar>
+      </Bar>)}
     </BarChart>
-    : <LineChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} onMouseMove={follow} onMouseLeave={() => onHover(null)}>
+    : <LineChart {...events}>
       <defs>{gradients}</defs>
       <CartesianGrid strokeDasharray="3 3" vertical={false} />
-      <XAxis dataKey="month" tick={{ fontSize: 12 }} padding={{ left: 16, right: 16 }} interval="preserveStartEnd" minTickGap={16} />
-      {lineAxis}
-      <Tooltip content={<EvolutionTooltip series={chart.series} projected={now} />} />
+      {xAxis({ left: 8, right: 8 })}
+      {yAxis}
+      {tooltip}
       {negative && <ReferenceLine y={0} stroke="#9e9e9e" />}
-      {mark}
-      {chart.series.map(({ key, label, color }) => <Line key={key} type="linear" dataKey={key} name={label} stroke={stroke(key, color)} strokeWidth={2} dot={dot(key, color)} activeDot={activeDot(key, color)} connectNulls={false} isAnimationActive={false} />)}
-      {chart.series.map(({ key, label, color }) => <Line key={`${key}_projected`} type="linear" dataKey={`${key}_projected`} name={label} stroke={stroke(key, color, "_projected")} strokeWidth={2} strokeDasharray="4 4" dot={dot(key, color, "_projected")} activeDot={activeDot(key, color, "_projected")} connectNulls={false} isAnimationActive={false} />)}
+      {marked && <ReferenceLine x={marked.month} stroke="#000" strokeOpacity={0.07} strokeWidth={12} />}
+      {chart.series.map(({ key, label, color }) => <Line key={key} type="monotone" dataKey={key} name={label} stroke={stroke(key, color)} strokeWidth={2} dot={dot(key, color)} activeDot={false} connectNulls={false} isAnimationActive={false} />)}
+      {chart.series.map(({ key, label, color }) => <Line key={`${key}_projected`} type="monotone" dataKey={`${key}_projected`} name={label} stroke={stroke(key, color, "_projected")} strokeWidth={2} strokeDasharray="4 4" dot={dot(key, color, "_projected")} activeDot={false} connectNulls={false} isAnimationActive={false} />)}
     </LineChart>
 
-  return <Box sx={{ minWidth: 0 }}>
-    <Typography variant="subtitle1" sx={{ fontWeight: 500, mb: ".25rem" }}>{chart.title}</Typography>
-    <ResponsiveContainer width="100%" height={200}>{plot}</ResponsiveContainer>
-    <Box sx={{ display: "flex", flexWrap: "wrap", justifyContent: "center", alignContent: "flex-start", gap: ".25rem 1rem", fontSize: ".85rem", minHeight: "2.9rem" }}>
-      {hovered && <span style={{ fontWeight: 700 }}>{monthLabel(`${hovered}-01`)}{hovered > now && " · projected"}</span>}
-      {chart.series.map(({ key, label, color }) => {
-        // With a month under the cursor, its value (a dash where the chart has none); otherwise the one of the month on the screen.
-        const value = hovered
-          ? hoveredRow?.[`${key}_value`]
-          : [...chart.data].reverse().find(row => row[key] !== null && row.at <= shown)?.[key]
-        const refund = hovered && key === "spent" && value < 0 ? " · refund" : ""
+  const money = value => value == null ? "—" : numberFormat(value, 2, "$")
+  const legend = [
+    ...chart.series.map(({ key, label, color }) => ({ key, label, value: row[`${key}_value`], color: key === "budget" && row[`${key}_value`] != null ? budgetColor(row[`${key}_value`]) : color })),
+    ...(asBars ? [["collected", "Collected"], ["debt_payments", "Payments"]].map(([key, label]) => ({ key, label, value: row.at > now ? null : row[key] })) : []),
+  ]
 
-        return <Box key={key} sx={{ display: "flex", alignItems: "center", gap: ".4rem" }}>
-          <span style={{ width: 10, height: 10, borderRadius: 2, background: key === "budget" && value != null ? budgetColor(value) : color, flex: "none" }} />
-          <span>{label}{value != null ? ` · ${numberFormat(value, 2, "$")}` : (hovered ? " · –" : "")}{refund}</span>
-        </Box>
-      })}
+  return <Box sx={{ minWidth: 0 }}>
+    <Typography variant="subtitle2" sx={{ mb: ".25rem" }}>{chart.title} <Box component="small" sx={{ color: "#777", fontWeight: 400 }}>{row.month}{row.at > now && " · projected"}{linearNote && " · linear"}</Box></Typography>
+    <ResponsiveContainer width="100%" height={phone ? 160 : 180}>{plot}</ResponsiveContainer>
+    <Box sx={{ display: { xs: "grid", md: "flex" }, gridTemplateColumns: "1fr 1fr", flexWrap: "wrap", justifyContent: "center", gap: { xs: "2px 12px", md: "4px 14px" }, px: ".5rem", fontSize: ".8rem" }}>
+      {legend.map(({ key, label, value, color }) => <Box key={key} sx={{ display: "flex", alignItems: "center", gap: "5px" }}>
+        {color && <span style={{ width: 10, height: 10, borderRadius: 2, background: color, flex: "none" }} />}
+        <span>{label} · {money(value)}</span>
+      </Box>)}
     </Box>
   </Box>
 }
@@ -215,25 +183,30 @@ function EvolutionChart({ chart, now, shown, log, hovered, onHover }) {
 /** The charts go two by two on a desktop and in one column on a phone. */
 const EVOLUTION_GRID = {
   display: "grid",
-  gap: "1.5rem 1rem",
+  gap: ".75rem 2rem",
   gridTemplateColumns: "minmax(0, 1fr)",
-  "@media (min-width: 720px)": {
+  "@media (min-width: 900px)": {
     gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
   },
 }
 
-/** The month by month evolution, asked to `GET /history` when it is first shown. */
-export function Evolution({ month, shown, log }) {
-  // The month under the cursor in any of the charts (`YYYY-MM`), shared by the three.
-  const [hovered, setHovered] = useState(null)
+/**
+ * The month by month evolution of `GET /history`, with its controls. `shown` is the month on screen (`YYYY-MM`). `From`
+ * (`localStorage["overviewFrom"]`) is where the charts start; a choice after the month on screen is kept but not used.
+ */
+export function Evolution({ shown, phone, all, log, onAll, onLog }) {
   const navigate = useNavigate()
   const [history, setHistory] = useState({ loading: true, error: false, months: [] })
+  const [from, setFrom] = useState(() => localStorage.getItem("overviewFrom"))
+  // The month chosen in the charts; it goes back to the one on screen when that one changes.
+  const [chosen, setChosen] = useState({ shown, at: shown })
+  const selected = chosen.shown === shown ? chosen.at : shown
 
   useEffect(() => {
     axios.get(`${api_url}/history`, { headers: { Authorization: `Bearer ${localStorage.getItem("token")}` } })
     .then(res => setHistory({ loading: false, error: false, months: res.data.months ?? [] }))
     .catch(err => {
-      if (err?.status === 401) {
+      if (err?.response?.status === 401) {
         localStorage.removeItem("token")
         navigate("/login")
         return
@@ -243,17 +216,44 @@ export function Evolution({ month, shown, log }) {
     })
   }, [])
 
-  const charts = useMemo(() => evolutionCharts(history.months, month), [history.months, month])
+  const keys = history.months.map(item => item.month.slice(0, 7))
+  const start = from && (from > shown ? shown : from)
+  const charts = useMemo(
+    () => evolutionCharts(history.months.filter(item => !start || item.month.slice(0, 7) >= start), all ? null : shown),
+    [history.months, start, all, shown],
+  )
+  // Every chart the history has, so that one with nothing in the months asked for says so instead of disappearing.
+  const known = useMemo(() => evolutionCharts(history.months).map(chart => chart.key), [history.months])
 
-  if (history.loading) {
-    return <Typography>Loading...</Typography>
+  function chooseFrom(month) {
+    month ? localStorage.setItem("overviewFrom", month) : localStorage.removeItem("overviewFrom")
+    setFrom(month)
   }
 
-  if (history.error) {
-    return <Typography color="error">Could not load the evolution.</Typography>
+  function choose(at) {
+    setChosen({ shown, at })
   }
 
-  return charts.length > 0
-    ? <Box sx={EVOLUTION_GRID}>{charts.map(chart => <EvolutionChart key={chart.key} chart={chart} now={standardDate().slice(0, 7)} shown={shown} log={log && chart.key !== "balance"} hovered={hovered} onHover={setHovered} />)}</Box>
-    : <Typography>Nothing to show.</Typography>
+  return <>
+    <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: { xs: "center", md: "flex-start" }, gap: ".5rem", mb: ".75rem" }}>
+      <Typography variant="h6" sx={{ mr: { xs: "auto", md: ".75rem" } }}>Evolution</Typography>
+      <FromSelect months={keys.filter(key => key <= shown)} value={start} onChange={chooseFrom} />
+      <Box sx={{ width: { xs: "100%", md: 0 } }} />
+      <Pill options={["Up to month", "All"]} value={!all} onChange={value => onAll(!value)} />
+      <Pill options={["Linear", "Log"]} value={!log} onChange={value => onLog(!value)} />
+    </Box>
+    {history.loading && <Typography>Loading...</Typography>}
+    {history.error && <Typography color="error">Could not load the evolution.</Typography>}
+    {!history.loading && !history.error && known.length === 0 && <Typography>Nothing to show.</Typography>}
+    <Box sx={EVOLUTION_GRID}>{known.map(key => {
+      const chart = charts.find(item => item.key === key)
+
+      return chart
+        ? <EvolutionChart key={key} chart={chart} now={standardDate().slice(0, 7)} shown={shown} selected={selected} onSelect={choose} log={log && key !== "balance"} linearNote={log && key === "balance"} phone={phone} />
+        : <Box key={key}>
+          <Typography variant="subtitle2">{TITLES[key]}</Typography>
+          <Typography variant="body2" sx={{ color: "#777", textAlign: "center", py: "3rem" }}>No data up to {monthLabel(`${shown}-01`)}</Typography>
+        </Box>
+    })}</Box>
+  </>
 }

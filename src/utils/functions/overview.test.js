@@ -97,6 +97,19 @@ describe("the axes", () => {
     expect(axis.ticks).toEqual([...axis.ticks].sort((a, b) => a - b))
   })
 
+  it("is the same below zero, so a big negative goes under the axis at its log size", () => {
+    expect(logScale(-25000)).toBeCloseTo(-logScale(25000), 6)
+    expect(unlogScale(logScale(-25000))).toBeCloseTo(-25000, 6)
+    expect(chartAxis(-49000, 12000, true).ticks).toEqual(expect.arrayContaining([logScale(-10000), 0, logScale(10000)]))
+  })
+
+  it("carries what the first chart only says in its legend", () => {
+    const [chart] = evolutionCharts([{ month: "2026-12-01", spent: 100, income: 500, collected: 30, debt_payments: 20 }])
+
+    expect(chart.series.map(series => series.key)).toEqual(["spent", "income"])
+    expect(chart.data[0]).toMatchObject({ spent: 100, income: 500, collected: 30, debt_payments: 20 })
+  })
+
   it("paints the budget red when it was exceeded", () => {
     expect(budgetColor(-1)).not.toBe(budgetColor(1))
   })
