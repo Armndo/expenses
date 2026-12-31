@@ -127,3 +127,8 @@
   .overview-page .sources .compare { grid-column: 1 / -1; grid-template-columns: subgrid; }
   .overview-page .sources .compare-title { visibility: visible; }
 }
+
+/* The loading layer of the main view, over the whole window (this page has a padding of its own). It waits a moment before it
+   shows, so a month already asked for does not blink. */
+.overview-page .expenses-loading { top: 0; left: 0; margin-top: 0; animation: overview-loading 0s .1s both; }
+@keyframes overview-loading { from { visibility: hidden; } to { visibility: visible; } }

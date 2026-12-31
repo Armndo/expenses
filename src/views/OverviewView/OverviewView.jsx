@@ -57,8 +57,11 @@ function Figures({ summary, previous, previousKey }) {
 
   return <Box className="summary-chips" sx={row}>
     <Figure title="Spent" label={money(summary.spent)} background={CHIP_COLORS.spent} />
-    {previous && <Figure title={same ? `Same as ${previousName}` : `Against ${previousName}`} color={same ? "#757575" : change > 0 ? "#c62828" : "#2e7d32"}
-      label={same ? "= (0%)" : `${change > 0 ? "▲" : "▼"} ${money(Math.abs(change))}${percent}`} />}
+    {/* With nothing to compare with the chip stays, so that the others do not move. */}
+    {previous
+      ? <Figure title={same ? `Same as ${previousName}` : `Against ${previousName}`} color={same ? "#757575" : change > 0 ? "#c62828" : "#2e7d32"}
+        label={same ? "= (0%)" : `${change > 0 ? "▲" : "▼"} ${money(Math.abs(change))}${percent}`} />
+      : <Figure title={`Nothing to compare with in ${previousName}`} color="#757575" label="—" />}
     <Figure title="Income" label={money(summary.income)} background={CHIP_COLORS.debit} />
     <Figure title="Net" label={`${net > 0 ? "+" : ""}${money(net)}`} color={signColor(net)} />
     {some(summary.debt_payments) && <Figure title="Debt payments" label={money(summary.debt_payments)} background={CHIP_COLORS.debtPaid} />}
@@ -128,11 +131,11 @@ export function OverviewView() {
     return () => { current = false }
   }, [key])
 
-  // The history does not depend on the month: it is asked when the evolution is first on screen.
+  // The history does not depend on the month: it is asked on entering, so on a phone the evolution is ready when its tab is touched.
   const showEvolution = !phone || tab === "evolution"
 
   useEffect(() => {
-    if (!showEvolution || historyAsked.current || localStorage.getItem("token") === null) {
+    if (historyAsked.current || localStorage.getItem("token") === null) {
       return
     }
 
@@ -151,7 +154,7 @@ export function OverviewView() {
 
       setHistory({ loading: false, error: true, months: [] })
     })
-  }, [showEvolution])
+  }, [])
 
   function selectMonth(year, month) {
     const selected = `${year}-${String(month + 1).padStart(2, "0")}-02`
@@ -189,10 +192,12 @@ export function OverviewView() {
   }
 
   const { data } = state
-  const [year, month] = key.split("-").map(Number)
   const range = data?.range && { min: data.range.first.slice(0, 7), max: data.range.last.slice(0, 7) }
   // What is on screen is of `state.month`, which is behind `key` while the new month loads.
   const shownKey = state.month ?? key
+  // The header changes with the figures, once the answer is here; a month that fails is still named.
+  const headerKey = state.error ? key : shownKey
+  const [year, month] = headerKey.split("-").map(Number)
   const before = addMonths(shownKey, -1)
   const compare = Boolean(data?.range) && before >= data.range.first.slice(0, 7)
   const now = data && overviewMonth(data)
@@ -200,6 +205,8 @@ export function OverviewView() {
   const list = name => compareRows(now[name], last && last[name], byAmount)
   const columns = { byAmount, month: monthLabel(`${shownKey}-01`), previousMonth: compare ? monthLabel(`${before}-01`) : "" }
   const showMonth = !phone || tab === "month"
+  // On entering nothing is filled in until every request is here: the month, the one before and the history.
+  const entering = history.loading || (state.loading && !data)
 
   function monthSection() {
     const categories = list("categories")
@@ -234,7 +241,25 @@ export function OverviewView() {
     </>
   }
 
+  // Until everything arrives the screen keeps its shape under the blur, empty, as the table of the main view does.
+  function emptySection() {
+    const nothing = <Typography variant="h6" sx={{ textAlign: "center", my: "2rem" }}>No expenses.</Typography>
+
+    return <>
+      <Box sx={{ display: "flex", justifyContent: { xs: "center", md: "flex-start" }, mt: "12px" }}>
+        <Pill options={["By Amount", "By Expenses"]} value={byAmount} onChange={value => remember("byAmount", value, setByAmount)} />
+      </Box>
+      <Typography variant="h6" sx={{ mt: ".5rem" }}>Categories</Typography>
+      {nothing}
+      <Typography variant="h6" sx={{ mt: "1rem" }}>Sources</Typography>
+      {nothing}
+    </>
+  }
+
   return <Box className="overview-page" sx={{ p: "1rem" }}>
+    {/* The blur of the main view; what was on screen stays under it until the new month arrives. The history is only asked
+        on entering, so the first load waits for it too. */}
+    {(state.loading || history.loading) && <div className="expenses-loading"><div><Typography variant="h6">Loading...</Typography></div></div>}
     {/* The same margin, width and padding as the card of the main view. */}
     <Card elevation={5} sx={{ borderRadius: "1rem", p: "1rem" }}>
       <Box sx={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: ".5rem", borderBottom: "1px solid #eee", pb: ".75rem" }}>
@@ -242,23 +267,23 @@ export function OverviewView() {
           <Button size="small" color="secondary" variant="contained" aria-label="Previous month" sx={{ minWidth: 0, px: 1, height: 30 }} onClick={() => step(-1)} disabled={Boolean(range) && key <= range.min}><ChevronLeft fontSize="small" /></Button>
           <MonthPicker year={year} month={month - 1} min={range?.min} max={range?.max} onSelect={selectMonth} />
           <Button size="small" color="secondary" variant="contained" aria-label="Next month" sx={{ minWidth: 0, px: 1, height: 30 }} onClick={() => step(1)} disabled={Boolean(range) && key >= range.max}><ChevronRight fontSize="small" /></Button>
-          {key !== standardDate().slice(0, 7) && <Button size="small" color="secondary" variant="outlined" aria-label="Go to the current month" sx={{ minWidth: 0, px: 1.25, height: 30 }} onClick={goToday}>Today</Button>}
+          {headerKey !== standardDate().slice(0, 7) && <Button size="small" color="secondary" variant="outlined" aria-label="Go to the current month" sx={{ minWidth: 0, px: 1.25, height: 30 }} onClick={goToday}>Today</Button>}
           {/* Where the main view has `Overview`, so everything stays in the same place on both screens. */}
           <Button size="small" color="primary" variant="contained" sx={{ height: 30 }} onClick={() => navigate("/")}>Records</Button>
-          {shownKey >= standardDate().slice(0, 7) && <Chip size="small" variant="outlined" label={shownKey === standardDate().slice(0, 7) ? "in progress" : "projected"} />}
+          {headerKey >= standardDate().slice(0, 7) && <Chip size="small" variant="outlined" label={headerKey === standardDate().slice(0, 7) ? "in progress" : "projected"} />}
           {env_name && <Chip size="small" label={env_name} sx={{ background: "#c62828", color: "#fff", fontWeight: 500 }} />}
         </Box>
-        {data?.summary && <Figures summary={data.summary} previous={compare ? state.previous.summary : null} previousKey={before} />}
+        {!entering && data?.summary && <Figures summary={data.summary} previous={compare ? state.previous.summary : null} previousKey={before} />}
       </Box>
       {phone && <Tabs value={tab} onChange={(event, value) => remember("overviewTab", value, setTab)} variant="fullWidth">
         <Tab label="Month" value="month" />
         <Tab label="Evolution" value="evolution" />
       </Tabs>}
-      {state.loading && <Typography sx={{ mt: "1rem" }}>Loading...</Typography>}
       {state.error && <Typography color="error" sx={{ mt: "1rem" }}>Could not load the month.</Typography>}
-      {showMonth && data && !state.error && monthSection()}
+      {showMonth && !entering && data && !state.error && monthSection()}
+      {showMonth && entering && !state.error && emptySection()}
       {showEvolution && <Box sx={{ borderTop: { md: "1px solid #eee" }, mt: "1rem", pt: { md: ".75rem" } }}>
-        <Evolution history={history} shown={key} phone={phone} all={evolutionAll} log={evolutionLog} onAll={value => remember("evolutionAll", value, setEvolutionAll)} onLog={value => remember("evolutionLog", value, setEvolutionLog)} />
+        <Evolution history={entering ? { loading: true, error: false, months: [] } : history} shown={key} phone={phone} all={evolutionAll} log={evolutionLog} onAll={value => remember("evolutionAll", value, setEvolutionAll)} onLog={value => remember("evolutionLog", value, setEvolutionLog)} />
       </Box>}
     </Card>
   </Box>

@@ -178,6 +178,21 @@ function EvolutionChart({ chart, now, shown, selected, onSelect, log, linearNote
   </Box>
 }
 
+/**
+ * The place of a chart while the history arrives: its title, an empty grid and the room of its legend, so nothing moves when
+ * the chart takes it.
+ */
+function EmptyChart({ chartKey, phone }) {
+  // On a phone the legend goes in two columns, and the first chart has four entries.
+  const lines = phone && chartKey === "spent" ? 2 : 1
+
+  return <Box sx={{ minWidth: 0 }}>
+    <Typography variant="subtitle2" sx={{ mb: ".25rem" }}>{TITLES[chartKey]}</Typography>
+    <Box sx={{ height: phone ? 160 : 180, borderBottom: "1px solid #ccc", background: "repeating-linear-gradient(to bottom, #e0e0e0 0 1px, transparent 1px 25%)" }} />
+    <Box sx={{ height: lines === 2 ? 30 : 14 }} />
+  </Box>
+}
+
 /** The charts go two by two on a desktop and in one column on a phone. */
 const EVOLUTION_GRID = {
   display: "grid",
@@ -224,7 +239,7 @@ export function Evolution({ history, shown, phone, all, log, onAll, onLog }) {
       <Pill options={["Up to month", "All"]} value={!all} onChange={value => onAll(!value)} />
       <Pill options={["Linear", "Log"]} value={!log} onChange={value => onLog(!value)} />
     </Box>
-    {history.loading && <Typography>Loading...</Typography>}
+    {history.loading && <Box sx={EVOLUTION_GRID}>{Object.keys(TITLES).map(key => <EmptyChart key={key} chartKey={key} phone={phone} />)}</Box>}
     {history.error && <Typography color="error">Could not load the evolution.</Typography>}
     {!history.loading && !history.error && known.length === 0 && <Typography>Nothing to show.</Typography>}
     <Box sx={EVOLUTION_GRID}>{known.map(key => {

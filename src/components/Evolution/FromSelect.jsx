@@ -9,7 +9,8 @@ import { useState } from "react"
  */
 export function FromSelect({ months, value, onChange }) {
   const [anchor, setAnchor] = useState(null)
-  const chosen = value && value > months[0] ? value : null
+  // With no months yet (the history is on its way) the choice is already said.
+  const chosen = value && (!months.length || value > months[0]) ? value : null
   const years = [...new Set(months.map(month => month.slice(0, 4)))].reverse()
 
   function pick(month) {
