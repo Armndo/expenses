@@ -262,7 +262,7 @@ export function OverviewView() {
     {(state.loading || history.loading) && <div className="expenses-loading"><div><Typography variant="h6">Loading...</Typography></div></div>}
     {/* The same margin, width and padding as the card of the main view. */}
     <Card elevation={5} sx={{ borderRadius: "1rem", p: "1rem" }}>
-      <Box sx={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: ".5rem", borderBottom: "1px solid #eee", pb: ".75rem" }}>
+      <Box sx={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: ".5rem" }}>
         <Box sx={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: { xs: ".25rem", sm: ".5rem" } }}>
           <Button size="small" color="secondary" variant="contained" aria-label="Previous month" sx={{ minWidth: 0, px: 1, height: 30 }} onClick={() => step(-1)} disabled={Boolean(range) && key <= range.min}><ChevronLeft fontSize="small" /></Button>
           <MonthPicker year={year} month={month - 1} min={range?.min} max={range?.max} onSelect={selectMonth} />
